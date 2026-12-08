@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101827">
+  <meta name="description" content="منبه الصلاة ومواقيت الصلاة وأذكار المسلم">
+  <title>سَكينة | منبه الصلاة</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="app-shell">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">رفيق يومك إلى الصلاة</p>
+        <h1>سَكينة <span>✦</span></h1>
+      </div>
+      <button id="installBtn" class="ghost-btn" hidden>تثبيت التطبيق</button>
+    </header>
+
+    <section class="hero card">
+      <div class="hero-top">
+        <span class="pill"><i class="live-dot"></i> مواقيت اليوم</span>
+        <span id="todayLabel" class="muted"></span>
+      </div>
+      <p class="muted hero-caption">الصلاة القادمة</p>
+      <h2 id="nextPrayerName">جارٍ تحميل المواقيت...</h2>
+      <div id="nextPrayerTime" class="next-time">--:--</div>
+      <p id="countdown" class="countdown">يتم حساب الوقت المتبقي</p>
+      <div class="hero-footer">
+        <span>📍 <b id="cityLabel">البليدة، الجزائر</b></span>
+        <span id="calculationLabel">طريقة الحساب: MWL</span>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-heading">
+        <div><p class="eyebrow">جدول اليوم</p><h2>مواقيت الصلاة</h2></div>
+        <button id="refreshBtn" class="icon-btn" aria-label="تحديث المواقيت">↻</button>
+      </div>
+      <div id="prayerList" class="prayer-list">
+        <div class="loading">جارٍ جلب مواقيت الصلاة...</div>
+      </div>
+      <p id="statusMessage" class="status" role="status"></p>
+    </section>
+
+    <section class="section">
+      <div class="section-heading"><div><p class="eyebrow">استيقظ للصلاة</p><h2>إعدادات المنبّه</h2></div></div>
+      <div class="card settings-card">
+        <div class="setting-row">
+          <div><b>منبّه قبل أذان الفجر</b><small>تنبيه قبل الأذان بعشر دقائق</small></div>
+          <label class="switch"><input id="fajrAlarmToggle" type="checkbox" checked><span></span></label>
+        </div>
+        <div class="setting-row">
+          <div><b>وقت التنبيه المسبق</b><small>يمكنك تغيير المدة</small></div>
+          <select id="leadMinutes" aria-label="الدقائق قبل الأذان">
+            <option value="5">5 دقائق</option>
+            <option value="10" selected>10 دقائق</option>
+            <option value="15">15 دقيقة</option>
+            <option value="20">20 دقيقة</option>
+            <option value="30">30 دقيقة</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <div><b>إشعارات المتصفح</b><small id="permissionText">لم يتم طلب الإذن بعد</small></div>
+          <button id="permissionBtn" class="small-btn">تفعيل</button>
+        </div>
+        <div class="setting-row">
+          <div><b>المدينة</b><small>المدينة المستخدمة لحساب المواقيت</small></div>
+          <div class="city-fields">
+            <input id="cityInput" value="Blida" aria-label="المدينة" autocomplete="address-level2">
+            <input id="countryInput" value="Algeria" aria-label="الدولة">
+          </div>
+        </div>
+        <button id="saveSettingsBtn" class="primary-btn full">حفظ الإعدادات وتحديث المواقيت</button>
+      </div>
+      <div class="notice">مهم: تنبيهات PWA في المتصفح ليست منبّهاً مضموناً عند إغلاق التطبيق أو إيقاف المتصفح. للحصول على إيقاظ موثوق في الخلفية نحتاج لاحقاً إلى تطبيق Android أصلي أو خدمة إشعارات مجدولة من خادم.</div>
+    </section>
+
+    <section class="section">
+      <div class="section-heading"><div><p class="eyebrow">زاد القلب</p><h2>الأذكار</h2></div></div>
+      <div class="tabs" role="tablist">
+        <button class="tab active" data-tab="morning">أذكار الصباح</button>
+        <button class="tab" data-tab="evening">أذكار المساء</button>
+        <button class="tab" data-tab="wake">أذكار الاستيقاظ</button>
+      </div>
+      <div id="dhikrList" class="dhikr-list"></div>
+    </section>
+
+    <footer>سَكينة · تقبّل الله طاعتكم</footer>
+  </main>
+  <script src="./app.js" defer></script>
+</body>
+</html>
