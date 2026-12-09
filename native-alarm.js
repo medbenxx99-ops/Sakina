@@ -7,6 +7,8 @@
 
   var METHOD = 3; // MWL، نفس app.js
   var DAYS_AHEAD = 30;
+  var CHANNEL = 'fajr_alarm';
+  var MESSAGE = 'اقترب موعد صلاة الفجر، استعد للقيام';
 
   // نفس الإعدادات التي يحفظها app.js في الواجهة
   function getSettings() {
@@ -33,9 +35,31 @@
 
   function cancelAll() {
     return LN.getPending().then(function (p) {
-      var old = (p && p.notifications) || [];
+      // ids الفجر على شكل yyyymmdd؛ نستثني إشعار التجربة
+      var old = ((p && p.notifications) || []).filter(function (n) { return n.id >= 20000000; });
       return old.length ? LN.cancel({ notifications: old.map(function (n) { return { id: n.id }; }) }) : null;
     });
+  }
+
+  // زر "تجربة المنبه بعد دقيقة" داخل بطاقة الإعدادات (يظهر في تطبيق أندرويد فقط)
+  function addTestButton() {
+    var card = document.querySelector('.settings-card');
+    if (!card || document.getElementById('testAlarmBtn')) return;
+    var btn = document.createElement('button');
+    btn.id = 'testAlarmBtn';
+    btn.className = 'primary-btn full';
+    btn.style.marginTop = '10px';
+    btn.textContent = 'تجربة المنبه بعد دقيقة';
+    btn.addEventListener('click', function () {
+      LN.schedule({ notifications: [{
+        id: 1, title: 'منبه صلاة الفجر', body: MESSAGE + ' (تجربة)',
+        schedule: { at: new Date(Date.now() + 60000), allowWhileIdle: true },
+        channelId: CHANNEL
+      }] }).then(function () {
+        btn.textContent = 'سيرن المنبه بعد دقيقة — أغلق الشاشة وانتظر';
+      }).catch(function (e) { btn.textContent = 'تعذر ضبط التجربة'; console.warn(e); });
+    });
+    card.appendChild(btn);
   }
 
   var running = false, again = false;
@@ -64,10 +88,10 @@
           if (at <= now || at > limit) return;
           items.push({
             id: +g[2] * 10000 + (+g[1]) * 100 + (+g[0]),
-            title: 'صلاة الفجر',
-            body: s.lead ? 'بقي ' + s.lead + ' دقائق على أذان الفجر' : 'حان الآن أذان الفجر — قم للصلاة',
+            title: 'منبه صلاة الفجر',
+            body: MESSAGE,
             schedule: { at: at, allowWhileIdle: true },
-            channelId: 'fajr'
+            channelId: CHANNEL
           });
         });
         return cancelAll().then(function () {
@@ -89,11 +113,17 @@
         return LN.changeExactNotificationSetting(); // يفتح إعداد "المنبهات والتذكيرات"
       }
     }).then(function () {
+      // القناة القديمة (صوت افتراضي) نحذفها لأن إعدادات القناة لا تتغير بعد إنشائها
+      return LN.deleteChannel ? LN.deleteChannel({ id: 'fajr' }).catch(function () {}) : null;
+    }).then(function () {
       return LN.createChannel({
-        id: 'fajr', name: 'منبه الفجر', description: 'تنبيه الفجر',
-        importance: 5, visibility: 1, vibration: true, lights: true
+        id: CHANNEL, name: 'منبه الفجر', description: 'منبه صلاة الفجر بصوت واضح واهتزاز',
+        importance: 5, visibility: 1, vibration: true, lights: true,
+        sound: 'fajr_alarm.wav'
       });
     }).then(schedule).catch(function (e) { console.warn(e); });
+
+    addTestButton();
 
     // أعد البرمجة عند تغيير الإعدادات في الواجهة (app.js يحفظها أولاً ثم نقرأها)
     ['saveSettingsBtn', 'refreshBtn'].forEach(function (id) {
