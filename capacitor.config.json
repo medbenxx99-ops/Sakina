@@ -1,0 +1,6 @@
+{
+  "appId": "com.sakina.prayeralarm",
+  "appName": "سَكينة",
+  "webDir": "www",
+  "android": { "allowMixedContent": false }
+}
