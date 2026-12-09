@@ -11,6 +11,8 @@
   var MESSAGE2 = 'حان وقت صلاة الفجر، قم للصلاة';
   var LEVELS = { low: 'منخفض', mid: 'متوسط', high: 'عالٍ' };
   var SECOND_ID_OFFSET = 100000000; // id التنبيه الثاني = id الأول + هذا
+  var ACTION_TYPE = 'FAJR';
+  var SNOOZE_MIN = 5;
 
   // إعدادات المنبه الأصلي (المدينة، المدة، التفعيل) يحفظها app.js
   function getSettings() {
@@ -82,13 +84,13 @@
           var at = new Date(+g[2], +g[1] - 1, +g[0], +t[1], +t[2] - s.lead, 0);
           if (at > now && at <= limit) {
             items.push({ id: id, title: 'منبه صلاة الفجر', body: MESSAGE,
-              schedule: { at: at, allowWhileIdle: true }, channelId: channel });
+              schedule: { at: at, allowWhileIdle: true }, channelId: channel, actionTypeId: ACTION_TYPE });
           }
           if (nat.second > 0) {
             var at2 = new Date(at.getTime() + nat.second * 60000);
             if (at2 > now && at2 <= limit) {
               items.push({ id: id + SECOND_ID_OFFSET, title: 'حان وقت الصلاة', body: MESSAGE2,
-                schedule: { at: at2, allowWhileIdle: true }, channelId: channel });
+                schedule: { at: at2, allowWhileIdle: true }, channelId: channel, actionTypeId: ACTION_TYPE });
             }
           }
         });
@@ -148,7 +150,7 @@
       LN.schedule({ notifications: [{
         id: 1, title: 'منبه صلاة الفجر', body: MESSAGE + ' (تجربة)',
         schedule: { at: new Date(Date.now() + 60000), allowWhileIdle: true },
-        channelId: 'fajr_' + getNative().volume
+        channelId: 'fajr_' + getNative().volume, actionTypeId: ACTION_TYPE
       }] }).then(function () {
         btn.textContent = 'سيرن المنبه بعد دقيقة — أغلق الشاشة وانتظر';
       }).catch(function (e) { btn.textContent = 'تعذر ضبط التجربة'; console.warn(e); });
@@ -182,7 +184,31 @@
       if (st && st.exact_alarm !== 'granted' && LN.changeExactNotificationSetting) {
         return LN.changeExactNotificationSetting(); // يفتح إعداد "المنبهات والتذكيرات"
       }
-    }).then(makeChannels).then(schedule).catch(function (e) { console.warn(e); });
+    }).then(makeChannels).then(function () {
+      return LN.registerActionTypes({ types: [{ id: ACTION_TYPE, actions: [
+        { id: 'done', title: 'خلاص نضت', foreground: true },
+        { id: 'snooze', title: 'غفوة ' + SNOOZE_MIN + ' دقائق', foreground: true }
+      ] }] });
+    }).then(schedule).catch(function (e) { console.warn(e); });
+
+    LN.addListener('localNotificationActionPerformed', function (ev) {
+      var n = ev.notification || {};
+      var id = n.id;
+      if (ev.actionId === 'done') {
+        // أوقف الرنين وألغِ التنبيه الثاني لنفس اليوم
+        var ids = [{ id: id }];
+        if (id >= 20000000 && id < SECOND_ID_OFFSET) ids.push({ id: id + SECOND_ID_OFFSET });
+        LN.cancel({ notifications: ids }).catch(function () {});
+      } else if (ev.actionId === 'snooze') {
+        LN.cancel({ notifications: [{ id: id }] }).catch(function () {}).then(function () {
+          return LN.schedule({ notifications: [{
+            id: 2, title: 'منبه صلاة الفجر', body: MESSAGE,
+            schedule: { at: new Date(Date.now() + SNOOZE_MIN * 60000), allowWhileIdle: true },
+            channelId: 'fajr_' + getNative().volume, actionTypeId: ACTION_TYPE
+          }] });
+        }).catch(function (e) { console.warn(e); });
+      }
+    });
 
     // أعد البرمجة عند تغيير إعدادات الواجهة (app.js يحفظها أولاً ثم نقرأها)
     ['saveSettingsBtn', 'refreshBtn'].forEach(function (id) {
