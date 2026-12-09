@@ -149,28 +149,10 @@ $("leadMinutes").addEventListener("change",e=>{
 });
 setInterval(()=>{updateNextPrayer();},1000);
 
-const adhkar = {
- morning:[
-  ["أَصْبَحْنَا وَأَصْبَحَ الْمُلْكُ لِلَّهِ، وَالْحَمْدُ لِلَّهِ، لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ.","مرة واحدة"],
-  ["اللَّهُمَّ بِكَ أَصْبَحْنَا، وَبِكَ أَمْسَيْنَا، وَبِكَ نَحْيَا، وَبِكَ نَمُوتُ، وَإِلَيْكَ النُّشُورُ.","مرة واحدة"],
-  ["رَضِيتُ بِاللَّهِ رَبًّا، وَبِالْإِسْلَامِ دِينًا، وَبِمُحَمَّدٍ ﷺ نَبِيًّا.","3 مرات"],
-  ["قُلْ هُوَ اللَّهُ أَحَدٌ، اللَّهُ الصَّمَدُ، لَمْ يَلِدْ وَلَمْ يُولَدْ، وَلَمْ يَكُنْ لَهُ كُفُوًا أَحَدٌ.","3 مرات"]
- ],
- evening:[
-  ["أَمْسَيْنَا وَأَمْسَى الْمُلْكُ لِلَّهِ، وَالْحَمْدُ لِلَّهِ، لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ.","مرة واحدة"],
-  ["اللَّهُمَّ بِكَ أَمْسَيْنَا، وَبِكَ أَصْبَحْنَا، وَبِكَ نَحْيَا، وَبِكَ نَمُوتُ، وَإِلَيْكَ الْمَصِيرُ.","مرة واحدة"],
-  ["رَضِيتُ بِاللَّهِ رَبًّا، وَبِالْإِسْلَامِ دِينًا، وَبِمُحَمَّدٍ ﷺ نَبِيًّا.","3 مرات"],
-  ["قُلْ أَعُوذُ بِرَبِّ الْفَلَقِ، مِنْ شَرِّ مَا خَلَقَ، وَمِنْ شَرِّ غَاسِقٍ إِذَا وَقَبَ، وَمِنْ شَرِّ النَّفَّاثَاتِ فِي الْعُقَدِ، وَمِنْ شَرِّ حَاسِدٍ إِذَا حَسَدَ.","3 مرات"]
- ],
- wake:[
-  ["الْحَمْدُ لِلَّهِ الَّذِي أَحْيَانَا بَعْدَ مَا أَمَاتَنَا وَإِلَيْهِ النُّشُورُ.","مرة واحدة"],
-  ["لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ، سُبْحَانَ اللَّهِ، وَالْحَمْدُ لِلَّهِ، وَلَا إِلَهَ إِلَّا اللَّهُ، وَاللَّهُ أَكْبَرُ.","مرة واحدة"]
- ]
-};
 function renderDhikr(){
   $("dhikrList").innerHTML=adhkar[activeTab].map((item,i)=>`<article class="dhikr-card">
     <p class="dhikr-text">${item[0]}</p>
-    <div class="dhikr-bottom"><span>${item[1]}</span><button class="dhikr-count" data-count="${i}" data-left="${item[1].startsWith("3")?3:1}">اضغط للتسبيح · ${item[1].startsWith("3")?3:1}</button></div>
+    <div class="dhikr-bottom"><span>${item[1]}</span><button class="dhikr-count" data-count="${i}" data-left="${item[2]}">اضغط للتسبيح · ${item[2]}</button></div>
   </article>`).join("");
   document.querySelectorAll(".dhikr-count").forEach(btn=>btn.addEventListener("click",()=>{
     let left=Number(btn.dataset.left)-1; btn.dataset.left=left;
@@ -197,4 +179,11 @@ if("serviceWorker" in navigator){
 if("Notification" in window){
   $("permissionText").textContent=Notification.permission==="granted"?"الإشعارات مفعّلة":Notification.permission==="denied"?"تم رفض الإشعارات":"لم يتم طلب الإذن بعد";
 }
+document.querySelectorAll(".main-tab").forEach(btn=>btn.addEventListener("click",()=>{
+  document.querySelectorAll(".main-tab").forEach(b=>b.classList.remove("active"));
+  btn.classList.add("active");
+  $("view-prayer").hidden = btn.dataset.view!=="prayer";
+  $("view-adhkar").hidden = btn.dataset.view!=="adhkar";
+  window.scrollTo({top:0});
+}));
 loadPrayerTimes();

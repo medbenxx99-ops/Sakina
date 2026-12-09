@@ -26,7 +26,7 @@ jobs:
       - name: Prepare web files
         run: |
           mkdir www
-          cp index.html app.js style.css manifest.webmanifest sw.js native-alarm.js www/
+          cp index.html app.js adhkar-data.js style.css manifest.webmanifest sw.js native-alarm.js www/
           cp -r icons www/icons
           # native-alarm.js is already referenced from index.html
           # service worker not needed inside the native app
@@ -47,7 +47,7 @@ jobs:
       - name: Add alarm sound
         run: |
           mkdir -p android/app/src/main/res/raw
-          cp native/fajr_alarm.wav android/app/src/main/res/raw/fajr_alarm.wav
+          cp native/*.wav android/app/src/main/res/raw/
 
       - name: Use fixed signing key (so updates install over old versions)
         run: |
