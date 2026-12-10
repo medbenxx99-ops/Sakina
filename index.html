@@ -21,6 +21,11 @@
       <button id="installBtn" class="ghost-btn" hidden>تثبيت التطبيق</button>
     </header>
 
+    <div id="updateBar" class="update-bar" hidden>
+      <span id="updateText">يتوفر تحديث جديد</span>
+      <button id="updateBtn" class="small-btn">تحديث الآن</button>
+    </div>
+
     <nav class="main-tabs" role="tablist">
       <button class="main-tab active" data-view="prayer">🕌 المواقيت والمنبّه</button>
       <button class="main-tab" data-view="adhkar">📿 الأذكار</button>
@@ -54,6 +59,15 @@
     </section>
 
     <section class="section">
+      <div class="section-heading"><div><p class="eyebrow">تأكد من دقة المواقيت</p><h2>مقارنة بالرزنامة الجزائرية</h2></div></div>
+      <div class="card">
+        <p class="muted">تقارن مواقيت اليوم في موقعك بين طريقة MWL وطريقة وزارة الشؤون الدينية الجزائرية.</p>
+        <button id="compareBtn" class="primary-btn full">قارن مواقيت اليوم</button>
+        <div id="compareBox" hidden></div>
+      </div>
+    </section>
+
+    <section class="section">
       <div class="section-heading"><div><p class="eyebrow">استيقظ للصلاة</p><h2>إعدادات المنبّه</h2></div></div>
       <div class="card settings-card">
         <div class="setting-row">
@@ -73,6 +87,17 @@
         <div class="setting-row">
           <div><b>إشعارات المتصفح</b><small id="permissionText">لم يتم طلب الإذن بعد</small></div>
           <button id="permissionBtn" class="small-btn">تفعيل</button>
+        </div>
+        <div class="setting-row">
+          <div><b>طريقة الحساب</b><small>MWL تطابق رزنامة الوزارة في الاختبار</small></div>
+          <select id="methodSelect" aria-label="طريقة الحساب">
+            <option value="3">MWL (رابطة العالم الإسلامي)</option>
+            <option value="19">وزارة الشؤون الدينية الجزائرية</option>
+          </select>
+        </div>
+        <div class="setting-row" id="versionRow" hidden>
+          <div><b>إصدار التطبيق</b><small id="versionLabel"></small></div>
+          <button id="checkUpdateBtn" class="small-btn">فحص التحديث</button>
         </div>
         <div class="setting-row">
           <div><b>الموقع</b><small id="locationLabel">البليدة، الجزائر</small></div>
@@ -123,6 +148,7 @@
   <script src="./adhkar-data.js" defer></script>
   <script src="./locations-data.js" defer></script>
   <script src="./app.js" defer></script>
+  <script src="./update-check.js" defer></script>
   <script src="./native-alarm.js" defer></script>
 </body>
 </html>

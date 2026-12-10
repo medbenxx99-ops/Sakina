@@ -30,6 +30,10 @@ jobs:
           cp -r icons www/icons
           # service worker not needed inside the native app
           sed -i 's#"serviceWorker" in navigator#false#g' www/app.js
+          # bake the build number so the app can detect newer releases
+          echo "window.SAKINA_VERSION = ${{ github.run_number }};" > www/version.js
+          sed -i 's#<script src="./app.js" defer></script>#<script src="./version.js"></script>\n  <script src="./app.js" defer></script>#' www/index.html
+          grep -n "version.js" www/index.html
 
       - name: Install dependencies
         run: npm install
@@ -70,4 +74,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest Sakina.apk --title "Sakina APK (latest)" --notes "آخر نسخة من التطبيق. حمّل Sakina.apk وثبّته."
+          gh release create latest Sakina.apk --title "Sakina APK (latest)" --notes "build: ${{ github.run_number }}"

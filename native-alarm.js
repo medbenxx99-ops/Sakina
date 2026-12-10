@@ -7,7 +7,6 @@
   var LN = C.Plugins && C.Plugins.LocalNotifications; // للأذونات وتنظيف النسخ القديمة فقط
   if (!P) { console.warn('SakinaAlarm plugin missing'); return; }
 
-  var METHOD = 3; // MWL، نفس app.js
   var DAYS_AHEAD = 30;
   var FINAL_OFFSET = 100000000; // id التنبيه الأخير = id الأول + هذا
   var LEVELS = { low: 'منخفض', mid: 'متوسط', high: 'عالٍ' };
@@ -35,7 +34,9 @@
   }
   function saveNative(n) { try { localStorage.setItem('sakina-native2', JSON.stringify(n)); } catch (e) {} }
 
+  function methodId(s) { return Number(s.method) === 19 ? 19 : 3; } // نفس app.js
   function calendarUrl(s, y, m) {
+    var METHOD = methodId(s);
     if (s.lat != null && s.lon != null) {
       return 'https://api.aladhan.com/v1/calendar/' + y + '/' + m + '?latitude=' + s.lat + '&longitude=' + s.lon +
         '&method=' + METHOD + (s.tz ? '&timezonestring=' + encodeURIComponent(s.tz) : '');
@@ -46,7 +47,7 @@
 
   function getMonth(s, y, m) {
     var where = s.lat != null ? s.lat + '_' + s.lon : s.city + '_' + s.country;
-    var key = 'sakina_cal2_' + where + '_' + y + '_' + m;
+    var key = 'sakina_cal2_' + methodId(s) + '_' + where + '_' + y + '_' + m;
     return fetch(calendarUrl(s, y, m)).then(function (r) { return r.json(); }).then(function (j) {
       if (j && j.data) { try { localStorage.setItem(key, JSON.stringify(j.data)); } catch (e) {} return j.data; }
       throw new Error('bad data');

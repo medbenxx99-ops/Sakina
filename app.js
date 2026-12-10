@@ -6,7 +6,7 @@ const prayerNames = [
   {key:"Maghrib",name:"المغرب",symbol:"☼"},
   {key:"Isha",name:"العشاء",symbol:"✦"}
 ];
-const defaults = {city:"Blida",country:"Algeria",label:"البليدة، الجزائر",lat:36.47,lon:2.83,tz:"Africa/Algiers",wilaya:"09",lead:10,fajrEnabled:true,onboarded:false};
+const defaults = {city:"Blida",country:"Algeria",label:"البليدة، الجزائر",lat:36.47,lon:2.83,tz:"Africa/Algiers",wilaya:"09",lead:10,fajrEnabled:true,onboarded:false,method:"3"};
 let settings = {...defaults};
 let timings = null;
 let deferredInstallPrompt = null;
@@ -34,12 +34,18 @@ function saveSettings(){
   window.dispatchEvent(new Event("sakina-settings-changed"));
 }
 function locationLabel(){ return settings.label || `${settings.city}، ${settings.country}`; }
-function timingsUrl(dateString){
+function methodId(){ return Number(settings.method)===19 ? 19 : 3; }
+function methodName(){ return methodId()===19 ? "وزارة الشؤون الدينية الجزائرية" : "MWL"; }
+function todayStr(){
+  const d = new Date();
+  return `${String(d.getDate()).padStart(2,"0")}-${String(d.getMonth()+1).padStart(2,"0")}-${d.getFullYear()}`;
+}
+function timingsUrl(dateString, method = methodId()){
   if(settings.lat!=null && settings.lon!=null){
     const tz = settings.tz ? `&timezonestring=${encodeURIComponent(settings.tz)}` : "";
-    return `https://api.aladhan.com/v1/timings/${dateString}?latitude=${settings.lat}&longitude=${settings.lon}&method=3${tz}`;
+    return `https://api.aladhan.com/v1/timings/${dateString}?latitude=${settings.lat}&longitude=${settings.lon}&method=${method}${tz}`;
   }
-  return `https://api.aladhan.com/v1/timingsByCity/${dateString}?city=${encodeURIComponent(settings.city)}&country=${encodeURIComponent(settings.country)}&method=3`;
+  return `https://api.aladhan.com/v1/timingsByCity/${dateString}?city=${encodeURIComponent(settings.city)}&country=${encodeURIComponent(settings.country)}&method=${method}`;
 }
 function setStatus(message){ $("statusMessage").textContent = message; }
 
@@ -57,7 +63,7 @@ async function loadPrayerTimes(){
     timings = json.data.timings;
     $("todayLabel").textContent = todayArabic();
     $("cityLabel").textContent = locationLabel(); $("locationLabel").textContent = locationLabel();
-    $("calculationLabel").textContent = "طريقة الحساب: MWL";
+    $("calculationLabel").textContent = `طريقة الحساب: ${methodName()}`;
     renderPrayerTimes();
     updateNextPrayer();
     setStatus("تم تحديث مواقيت الصلاة بنجاح.");
@@ -153,6 +159,44 @@ $("leadMinutes").addEventListener("change",e=>{
   settings.lead=Number(e.target.value);
   saveSettings();
   scheduleForegroundAlarm();
+});
+
+/* ===== طريقة الحساب ومقارنة الرزنامة الجزائرية ===== */
+$("methodSelect").value = String(methodId());
+$("methodSelect").addEventListener("change",e=>{
+  settings.method = e.target.value;
+  saveSettings();
+  loadPrayerTimes();
+});
+async function fetchMethodTimings(method){
+  const r = await fetch(timingsUrl(todayStr(),method),{cache:"no-store"});
+  if(!r.ok) throw new Error("http");
+  const j = await r.json();
+  if(j.code!==200 || !j.data?.timings) throw new Error("data");
+  return j.data;
+}
+$("compareBtn").addEventListener("click",async()=>{
+  const box = $("compareBox");
+  box.hidden = false;
+  box.innerHTML = '<div class="loading">جارٍ المقارنة...</div>';
+  try{
+    const [a,b] = await Promise.all([fetchMethodTimings(3),fetchMethodTimings(19)]);
+    let maxDiff = 0;
+    const rows = prayerNames.map(p=>{
+      const ta = cleanTime(a.timings[p.key]), tb = cleanTime(b.timings[p.key]);
+      const diff = parseTime(tb)-parseTime(ta);
+      maxDiff = Math.max(maxDiff,Math.abs(diff));
+      const cls = diff===0 ? "same" : "diff";
+      return `<tr><td>${p.name}</td><td>${ta}</td><td>${tb}</td><td class="${cls}">${diff===0?"0":(diff>0?"+":"")+diff}</td></tr>`;
+    }).join("");
+    const nameA = a.meta?.method?.name || "MWL";
+    const nameB = b.meta?.method?.name || "الجزائرية";
+    const verdict = maxDiff===0 ? "الطريقتان متطابقتان اليوم." : `أكبر فرق اليوم ${maxDiff} دقيقة.`;
+    box.innerHTML = `<table class="cmp-table"><thead><tr><th>الصلاة</th><th>MWL</th><th>الجزائرية</th><th>الفرق (د)</th></tr></thead><tbody>${rows}</tbody></table>
+      <p class="cmp-note"><b>${verdict}</b><br>MWL: ${nameA}<br>الجزائرية: ${nameB}<br>قارن الأرقام برزنامة الوزارة أو رزنامة مسجدك، واختر الطريقة الأقرب في الإعدادات.</p>`;
+  }catch{
+    box.innerHTML = '<p class="cmp-note">تعذرت المقارنة، تأكد من الاتصال بالإنترنت وحاول مرة أخرى.</p>';
+  }
 });
 
 /* ===== اختيار البلد والولاية ===== */

@@ -33,6 +33,24 @@ public class SakinaAlarmPlugin extends Plugin {
     }
   }
 
+  /** Opens a GitHub link (the APK download) in the external browser. */
+  @PluginMethod
+  public void openUrl(PluginCall call) {
+    try {
+      String url = call.getString("url");
+      if (url == null || !url.startsWith("https://github.com/")) {
+        call.reject("bad url");
+        return;
+      }
+      Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+      i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+      getContext().startActivity(i);
+      call.resolve();
+    } catch (Exception e) {
+      call.reject(String.valueOf(e.getMessage()));
+    }
+  }
+
   @PluginMethod
   public void cancelAll(PluginCall call) {
     try {
