@@ -26,12 +26,13 @@
 
   // إعدادات المنبه الأصلي: بعد كم دقيقة التنبيه الأخير، ومستوى الصوت
   function getNative() {
-    var n = { gap: 10, volume: 'high', adhanVol: 'mid', adhan: { Fajr: false, Dhuhr: true, Asr: true, Maghrib: true, Isha: true } };
+    var n = { gap: 10, volume: 'high', adhanVol: 'mid', adhanScreen: true, adhan: { Fajr: false, Dhuhr: true, Asr: true, Maghrib: true, Isha: true } };
     try {
       var j = JSON.parse(localStorage.getItem('sakina-native2') || '{}');
       if (j.gap === 5 || j.gap === 10) n.gap = j.gap;
       if (LEVELS[j.volume]) n.volume = j.volume;
       if (LEVELS[j.adhanVol]) n.adhanVol = j.adhanVol;
+      if (typeof j.adhanScreen === 'boolean') n.adhanScreen = j.adhanScreen;
       if (j.adhan) for (var k in n.adhan) if (typeof j.adhan[k] === 'boolean') n.adhan[k] = j.adhan[k];
     } catch (e) {}
     return n;
@@ -70,7 +71,7 @@
     var anyAdhan = PRAYERS.some(function (p) { return nat.adhan[p[0]]; });
     var work;
     if (!s.fajrEnabled && !anyAdhan) {
-      work = P.schedule({ alarms: [], volume: nat.volume, adhanVolume: nat.adhanVol });
+      work = P.schedule({ alarms: [], volume: nat.volume, adhanVolume: nat.adhanVol, adhanScreen: nat.adhanScreen });
     } else {
       work = Promise.all([
         getMonth(s, now.getFullYear(), now.getMonth() + 1),
@@ -108,7 +109,7 @@
             }
           });
         });
-        return P.schedule({ alarms: alarms, volume: nat.volume, adhanVolume: nat.adhanVol });
+        return P.schedule({ alarms: alarms, volume: nat.volume, adhanVolume: nat.adhanVol, adhanScreen: nat.adhanScreen });
       });
     }
     work.catch(function (e) { console.warn('Sakina alarm error', e); }).then(function () {
@@ -194,12 +195,22 @@
       makeSelect('adhanVolume', [['low', LEVELS.low], ['mid', LEVELS.mid], ['high', LEVELS.high]], nat.adhanVol, function (v) {
         var n = getNative(); n.adhanVol = v; saveNative(n); schedule();
       }));
+    var scr = document.createElement('div');
+    scr.className = 'setting-row';
+    scr.innerHTML = '<div><b>شاشة الأذان بصورة قباء</b><small>تظهر شاشة كاملة مع زر إيقاف عند الأذان</small></div>' +
+      '<label class="switch"><input id="adhanScreenToggle" type="checkbox"><span></span></label>';
+    card.insertBefore(scr, document.getElementById('saveSettingsBtn') || null);
+    var scrInput = scr.querySelector('input');
+    scrInput.checked = !!nat.adhanScreen;
+    scrInput.addEventListener('change', function () {
+      var n = getNative(); n.adhanScreen = scrInput.checked; saveNative(n); schedule();
+    });
     var ta = document.createElement('button');
     ta.id = 'testAdhanBtn';
     ta.className = 'primary-btn full';
     ta.textContent = 'تجربة الأذان';
     ta.addEventListener('click', function () {
-      P.test({ kind: 'adhan', seconds: 3, label: 'الظهر', adhanVolume: getNative().adhanVol }).then(function () {
+      P.test({ kind: 'adhan', seconds: 3, label: 'الظهر', adhanVolume: getNative().adhanVol, adhanScreen: getNative().adhanScreen }).then(function () {
         ta.textContent = 'سيبدأ الأذان بعد ثوانٍ...';
         setTimeout(function () { ta.textContent = 'تجربة الأذان'; }, 8000);
       }).catch(function (e) { ta.textContent = 'تعذرت التجربة'; console.warn(e); });

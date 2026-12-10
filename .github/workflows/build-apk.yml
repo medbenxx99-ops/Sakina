@@ -46,6 +46,8 @@ jobs:
           PKG=android/app/src/main/java/com/sakina/prayeralarm
           mkdir -p $PKG
           cp native/android/*.java $PKG/
+          # remove the template launcher icons; ours come from native/res
+          find android/app/src/main/res -path '*mipmap*' -name 'ic_launcher*' -delete
           cp -r native/res/* android/app/src/main/res/
           python3 native/patch_manifest.py android/app/src/main/AndroidManifest.xml
 

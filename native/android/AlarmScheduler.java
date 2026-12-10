@@ -38,6 +38,14 @@ final class AlarmScheduler {
     return prefs(c).getString("adhanVolume", "mid");
   }
 
+  static void saveAdhanScreen(Context c, boolean on) {
+    prefs(c).edit().putBoolean("adhanScreen", on).apply();
+  }
+
+  static boolean getAdhanScreen(Context c) {
+    return prefs(c).getBoolean("adhanScreen", true);
+  }
+
   private static JSONArray load(Context c) {
     try {
       return new JSONArray(prefs(c).getString("list", "[]"));

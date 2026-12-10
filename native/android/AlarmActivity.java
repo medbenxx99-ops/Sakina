@@ -30,7 +30,10 @@ public class AlarmActivity extends Activity {
   private static final int MATCH = ViewGroup.LayoutParams.MATCH_PARENT;
   private static final int WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
 
+  static AlarmActivity instance;
+
   private String kind = "first";
+  private String label = "";
   private int alarmId = 0;
   private long finalAt = 0;
   private long adhanAt = 0;
@@ -52,9 +55,20 @@ public class AlarmActivity extends Activity {
     getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
         | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
         | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
+    instance = this;
     buildUi();
     readIntent(getIntent());
     render();
+  }
+
+  boolean isAdhan() {
+    return "adhan".equals(kind);
+  }
+
+  @Override
+  protected void onDestroy() {
+    if (instance == this) instance = null;
+    super.onDestroy();
   }
 
   @Override
@@ -70,6 +84,8 @@ public class AlarmActivity extends Activity {
     if (i == null) return;
     String k = i.getStringExtra("kind");
     kind = k == null ? "first" : k;
+    String l = i.getStringExtra("label");
+    label = l == null ? "" : l;
     alarmId = i.getIntExtra("id", 0);
     finalAt = i.getLongExtra("finalAt", 0);
     adhanAt = i.getLongExtra("adhanAt", 0);
@@ -226,7 +242,25 @@ public class AlarmActivity extends Activity {
     return finalAt == 0 || System.currentTimeMillis() + SNOOZE_MS < finalAt - 30000L;
   }
 
+  private void renderAdhan() {
+    titleView.setText(getString(R.string.sk_adhan_title, label));
+    subtitleView.setText(R.string.sk_adhan_text);
+    buttonsBox.removeAllViews();
+    buttonsBox.addView(makeButton(getString(R.string.sk_stop_adhan), true, new View.OnClickListener() {
+      @Override
+      public void onClick(View v) {
+        stopRinging();
+        finishAndRemoveTask();
+      }
+    }));
+    showAdhkar(false);
+  }
+
   private void render() {
+    if (isAdhan()) {
+      renderAdhan();
+      return;
+    }
     boolean isFinal = "final".equals(kind);
     boolean pastAdhan = adhanAt > 0 && System.currentTimeMillis() >= adhanAt - 60000L;
 
@@ -288,6 +322,11 @@ public class AlarmActivity extends Activity {
 
   @Override
   public void onBackPressed() {
+    if (isAdhan()) {
+      stopRinging();
+      finishAndRemoveTask();
+      return;
+    }
     if (adhkarPanel.getVisibility() == View.VISIBLE) {
       showAdhkar(false);
     } else if (!ringing) {

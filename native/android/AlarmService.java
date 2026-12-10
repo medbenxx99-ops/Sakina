@@ -24,7 +24,7 @@ import android.os.Vibrator;
 public class AlarmService extends Service {
   static final String ACTION_STOP = "com.sakina.prayeralarm.STOP";
   static final String CHANNEL_ID = "sakina_alarm_v2";
-  static final String ADHAN_CHANNEL_ID = "sakina_adhan_v1";
+  static final String ADHAN_CHANNEL_ID = "sakina_adhan_v2";
   static final int NOTIF_ID = 7731;
   private static final long MAX_RING_MS = 150000L;
   private static final long MAX_ADHAN_MS = 8 * 60 * 1000L;
@@ -57,6 +57,7 @@ public class AlarmService extends Service {
     if (intent != null && ACTION_STOP.equals(intent.getAction())) {
       handler.removeCallbacks(timeout);
       silence();
+      closeAdhanScreen();
       stopForeground(true);
       stopSelf();
       return START_NOT_STICKY;
@@ -82,9 +83,10 @@ public class AlarmService extends Service {
     PendingIntent uiPi;
     Notification.Builder b;
     if (isAdhan) {
-      // The adhan: a plain notification, tapping it opens the app.
-      ui = getPackageManager().getLaunchIntentForPackage(getPackageName());
-      if (ui == null) ui = new Intent(this, MainActivity.class);
+      // The adhan: notification + (optionally) the full-screen Quba screen.
+      ui = new Intent(this, AlarmActivity.class);
+      if (intent.getExtras() != null) ui.putExtras(intent.getExtras());
+      ui.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
       uiPi = PendingIntent.getActivity(this, 7004, ui,
           PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
       String label = intent.getStringExtra("label");
@@ -100,6 +102,7 @@ public class AlarmService extends Service {
           .setOngoing(true)
           .setContentIntent(uiPi)
           .addAction(0, getString(R.string.sk_stop_adhan), stopPi);
+      if (AlarmScheduler.getAdhanScreen(this)) b.setFullScreenIntent(uiPi, true);
     } else {
       ui = new Intent(this, AlarmActivity.class);
       if (intent.getExtras() != null) ui.putExtras(intent.getExtras());
@@ -137,6 +140,12 @@ public class AlarmService extends Service {
     silence();
     if (isAdhan) {
       startAdhan();
+      if (AlarmScheduler.getAdhanScreen(this)) {
+        try {
+          startActivity(ui);
+        } catch (Exception ignored) {
+        }
+      }
     } else {
       startRinging();
       // Try to open the alarm screen directly (the full-screen notification is the fallback).
@@ -163,12 +172,22 @@ public class AlarmService extends Service {
     ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
     nm.createNotificationChannel(ch);
 
-    NotificationChannel ad = new NotificationChannel(ADHAN_CHANNEL_ID, getString(R.string.sk_channel_adhan), NotificationManager.IMPORTANCE_DEFAULT);
+    nm.deleteNotificationChannel("sakina_adhan_v1");
+    NotificationChannel ad = new NotificationChannel(ADHAN_CHANNEL_ID, getString(R.string.sk_channel_adhan), NotificationManager.IMPORTANCE_HIGH);
     ad.setDescription(getString(R.string.sk_channel_adhan_desc));
     ad.setSound(null, null);
     ad.enableVibration(false);
     ad.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
     nm.createNotificationChannel(ad);
+  }
+
+  /** Closes the adhan screen (if it is showing) when the adhan ends or is stopped. */
+  private void closeAdhanScreen() {
+    try {
+      AlarmActivity a = AlarmActivity.instance;
+      if (a != null && a.isAdhan()) a.finishAndRemoveTask();
+    } catch (Exception ignored) {
+    }
   }
 
   private static float levelToFraction(String level) {
@@ -221,6 +240,7 @@ public class AlarmService extends Service {
           public void onCompletion(MediaPlayer mp) {
             handler.removeCallbacks(timeout);
             silence();
+            closeAdhanScreen();
             stopForeground(true);
             stopSelf();
           }
