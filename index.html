@@ -75,11 +75,8 @@
           <button id="permissionBtn" class="small-btn">تفعيل</button>
         </div>
         <div class="setting-row">
-          <div><b>المدينة</b><small>المدينة المستخدمة لحساب المواقيت</small></div>
-          <div class="city-fields">
-            <input id="cityInput" value="Blida" aria-label="المدينة" autocomplete="address-level2">
-            <input id="countryInput" value="Algeria" aria-label="الدولة">
-          </div>
+          <div><b>الموقع</b><small id="locationLabel">البليدة، الجزائر</small></div>
+          <button id="changeLocationBtn" class="small-btn">تغيير البلد / الولاية</button>
         </div>
         <button id="saveSettingsBtn" class="primary-btn full">حفظ الإعدادات وتحديث المواقيت</button>
       </div>
@@ -102,7 +99,29 @@
 
     <footer>سَكينة · تقبّل الله طاعتكم</footer>
   </main>
+
+  <div id="onboarding" class="onboarding" hidden>
+    <div class="ob-card">
+      <button id="obClose" class="ob-close" aria-label="إغلاق" hidden>✕</button>
+      <div class="ob-logo">☾</div>
+      <h2>مرحباً بك في سَكينة</h2>
+      <p class="muted">اختر بلدك وولايتك ليُضبط منبّه الفجر على مواقيت الصلاة عندك.</p>
+      <label class="ob-label" for="obCountry">البلد</label>
+      <select id="obCountry"></select>
+      <div id="obWilayaRow">
+        <label class="ob-label" for="obWilaya">الولاية</label>
+        <select id="obWilaya"></select>
+      </div>
+      <div id="obCityRow" hidden>
+        <label class="ob-label" for="obCity">المدينة (بالإنجليزية)</label>
+        <input id="obCity" placeholder="Paris" autocomplete="off">
+      </div>
+      <p id="obError" class="ob-error" role="alert"></p>
+      <button id="obStart" class="primary-btn full">ابدأ</button>
+    </div>
+  </div>
   <script src="./adhkar-data.js" defer></script>
+  <script src="./locations-data.js" defer></script>
   <script src="./app.js" defer></script>
   <script src="./native-alarm.js" defer></script>
 </body>

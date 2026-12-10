@@ -1,22 +1,20 @@
-/* Sakina - native Fajr alarm (Android via Capacitor). Does nothing in the browser/PWA. */
+/* Sakina - Fajr alarm (Android via Capacitor). Does nothing in the browser/PWA.
+   Scheduling is done by the native SakinaAlarm plugin (AlarmManager + full-screen alarm). */
 (function () {
   var C = window.Capacitor;
   if (!C || !C.isNativePlatform || !C.isNativePlatform()) return;
-  var LN = C.Plugins && C.Plugins.LocalNotifications;
-  if (!LN) return;
+  var P = C.Plugins && C.Plugins.SakinaAlarm;   // المنبه الأصلي
+  var LN = C.Plugins && C.Plugins.LocalNotifications; // للأذونات وتنظيف النسخ القديمة فقط
+  if (!P) { console.warn('SakinaAlarm plugin missing'); return; }
 
   var METHOD = 3; // MWL، نفس app.js
   var DAYS_AHEAD = 30;
-  var MESSAGE = 'اقترب موعد صلاة الفجر، استعد للقيام';
-  var MESSAGE2 = 'حان وقت صلاة الفجر، قم للصلاة';
+  var FINAL_OFFSET = 100000000; // id التنبيه الأخير = id الأول + هذا
   var LEVELS = { low: 'منخفض', mid: 'متوسط', high: 'عالٍ' };
-  var SECOND_ID_OFFSET = 100000000; // id التنبيه الثاني = id الأول + هذا
-  var ACTION_TYPE = 'FAJR';
-  var SNOOZE_MIN = 5;
 
-  // إعدادات المنبه الأصلي (المدينة، المدة، التفعيل) يحفظها app.js
+  // إعدادات الواجهة (يحفظها app.js): الموقع، المدة قبل الأذان، التفعيل
   function getSettings() {
-    var s = { city: 'Blida', country: 'Algeria', lead: 10, fajrEnabled: true };
+    var s = { city: 'Blida', country: 'Algeria', lat: 36.47, lon: 2.83, tz: 'Africa/Algiers', lead: 10, fajrEnabled: true };
     try {
       var j = JSON.parse(localStorage.getItem('sakina-settings') || '{}');
       for (var k in j) s[k] = j[k];
@@ -25,35 +23,35 @@
     return s;
   }
 
-  // إعدادات الأندرويد الإضافية
+  // إعدادات المنبه الأصلي: بعد كم دقيقة التنبيه الأخير، ومستوى الصوت
   function getNative() {
-    var n = { second: 5, volume: 'high' };
+    var n = { gap: 10, volume: 'high' };
     try {
-      var j = JSON.parse(localStorage.getItem('sakina-native') || '{}');
-      if (j.second !== undefined) n.second = Number(j.second) || 0;
+      var j = JSON.parse(localStorage.getItem('sakina-native2') || '{}');
+      if (j.gap === 5 || j.gap === 10) n.gap = j.gap;
       if (LEVELS[j.volume]) n.volume = j.volume;
     } catch (e) {}
     return n;
   }
-  function saveNative(n) { try { localStorage.setItem('sakina-native', JSON.stringify(n)); } catch (e) {} }
+  function saveNative(n) { try { localStorage.setItem('sakina-native2', JSON.stringify(n)); } catch (e) {} }
+
+  function calendarUrl(s, y, m) {
+    if (s.lat != null && s.lon != null) {
+      return 'https://api.aladhan.com/v1/calendar/' + y + '/' + m + '?latitude=' + s.lat + '&longitude=' + s.lon +
+        '&method=' + METHOD + (s.tz ? '&timezonestring=' + encodeURIComponent(s.tz) : '');
+    }
+    return 'https://api.aladhan.com/v1/calendarByCity/' + y + '/' + m + '?city=' + encodeURIComponent(s.city) +
+      '&country=' + encodeURIComponent(s.country) + '&method=' + METHOD;
+  }
 
   function getMonth(s, y, m) {
-    var key = 'sakina_cal_' + s.city + '_' + s.country + '_' + y + '_' + m;
-    var url = 'https://api.aladhan.com/v1/calendarByCity/' + y + '/' + m +
-      '?city=' + encodeURIComponent(s.city) + '&country=' + encodeURIComponent(s.country) + '&method=' + METHOD;
-    return fetch(url).then(function (r) { return r.json(); }).then(function (j) {
+    var where = s.lat != null ? s.lat + '_' + s.lon : s.city + '_' + s.country;
+    var key = 'sakina_cal2_' + where + '_' + y + '_' + m;
+    return fetch(calendarUrl(s, y, m)).then(function (r) { return r.json(); }).then(function (j) {
       if (j && j.data) { try { localStorage.setItem(key, JSON.stringify(j.data)); } catch (e) {} return j.data; }
       throw new Error('bad data');
     }).catch(function () {
       try { var c = localStorage.getItem(key); return c ? JSON.parse(c) : []; } catch (e) { return []; }
-    });
-  }
-
-  function cancelAll() {
-    return LN.getPending().then(function (p) {
-      // ids الفجر >= 20000000 ؛ نستثني إشعار التجربة (id=1)
-      var old = ((p && p.notifications) || []).filter(function (n) { return n.id >= 20000000; });
-      return old.length ? LN.cancel({ notifications: old.map(function (n) { return { id: n.id }; }) }) : null;
     });
   }
 
@@ -62,12 +60,11 @@
     if (running) { again = true; return; }
     running = true;
     var s = getSettings(), nat = getNative();
-    var channel = 'fajr_' + nat.volume;
     var now = new Date();
     var next = new Date(now.getFullYear(), now.getMonth() + 1, 1);
     var work;
     if (!s.fajrEnabled) {
-      work = cancelAll();
+      work = P.schedule({ alarms: [], volume: nat.volume });
     } else {
       work = Promise.all([
         getMonth(s, now.getFullYear(), now.getMonth() + 1),
@@ -75,28 +72,23 @@
       ]).then(function (res) {
         var all = res[0].concat(res[1]);
         var limit = new Date(now.getTime() + DAYS_AHEAD * 86400000);
-        var items = [];
+        var alarms = [];
         all.forEach(function (d) {
           var g = d.date.gregorian.date.split('-'); // DD-MM-YYYY
           var t = String(d.timings.Fajr).match(/(\d{1,2}):(\d{2})/);
           if (!t) return;
           var id = +g[2] * 10000 + (+g[1]) * 100 + (+g[0]);
-          var at = new Date(+g[2], +g[1] - 1, +g[0], +t[1], +t[2] - s.lead, 0);
-          if (at > now && at <= limit) {
-            items.push({ id: id, title: 'منبه صلاة الفجر', body: MESSAGE,
-              schedule: { at: at, allowWhileIdle: true }, channelId: channel, actionTypeId: ACTION_TYPE });
+          var adhan = new Date(+g[2], +g[1] - 1, +g[0], +t[1], +t[2], 0);
+          var firstAt = new Date(adhan.getTime() - s.lead * 60000);
+          var finalAt = new Date(firstAt.getTime() + nat.gap * 60000);
+          if (firstAt > now && firstAt <= limit) {
+            alarms.push({ id: id, at: firstAt.getTime(), kind: 'first', finalAt: finalAt.getTime(), adhanAt: adhan.getTime() });
           }
-          if (nat.second > 0) {
-            var at2 = new Date(at.getTime() + nat.second * 60000);
-            if (at2 > now && at2 <= limit) {
-              items.push({ id: id + SECOND_ID_OFFSET, title: 'حان وقت الصلاة', body: MESSAGE2,
-                schedule: { at: at2, allowWhileIdle: true }, channelId: channel, actionTypeId: ACTION_TYPE });
-            }
+          if (finalAt > now && finalAt <= limit) {
+            alarms.push({ id: id + FINAL_OFFSET, at: finalAt.getTime(), kind: 'final', finalAt: finalAt.getTime(), adhanAt: adhan.getTime() });
           }
         });
-        return cancelAll().then(function () {
-          return items.length ? LN.schedule({ notifications: items }) : null;
-        });
+        return P.schedule({ alarms: alarms, volume: nat.volume });
       });
     }
     work.catch(function (e) { console.warn('Sakina alarm error', e); }).then(function () {
@@ -106,13 +98,13 @@
   }
 
   // صف إعداد بنفس تصميم التطبيق
-  function addRow(card, title, hint, selectEl) {
+  function addRow(card, title, hint, el) {
     var row = document.createElement('div');
     row.className = 'setting-row';
     var left = document.createElement('div');
     left.innerHTML = '<b>' + title + '</b><small>' + hint + '</small>';
     row.appendChild(left);
-    row.appendChild(selectEl);
+    row.appendChild(el);
     card.insertBefore(row, document.getElementById('saveSettingsBtn') || null);
   }
   function makeSelect(id, options, value, onChange) {
@@ -127,98 +119,79 @@
     sel.addEventListener('change', function () { onChange(sel.value); });
     return sel;
   }
+  function makeTestButton(id, label, kind) {
+    var btn = document.createElement('button');
+    btn.id = id;
+    btn.className = 'primary-btn full';
+    btn.textContent = label;
+    btn.addEventListener('click', function () {
+      P.test({ kind: kind, seconds: 20, volume: getNative().volume }).then(function () {
+        btn.textContent = 'سيرن بعد 20 ثانية — أغلق الشاشة وانتظر';
+      }).catch(function (e) { btn.textContent = 'تعذر ضبط التجربة'; console.warn(e); });
+    });
+    return btn;
+  }
 
   function addNativeUI() {
     var card = document.querySelector('.settings-card');
     if (!card || document.getElementById('testAlarmBtn')) return;
     var nat = getNative();
 
-    addRow(card, 'تنبيه ثانٍ لصلاة الفجر', 'يرن بعد المنبه الأول بهذه المدة',
-      makeSelect('secondAlarm', [[0, 'بدون'], [5, 'بعد 5 دقائق'], [10, 'بعد 10 دقائق']], nat.second, function (v) {
-        var n = getNative(); n.second = Number(v); saveNative(n); schedule();
+    // في تطبيق أندرويد لا نحتاج إشعارات المتصفح ولا تنبيه PWA
+    var perm = document.getElementById('permissionBtn');
+    if (perm && perm.closest('.setting-row')) perm.closest('.setting-row').hidden = true;
+    var notice = document.querySelector('.notice');
+    if (notice) notice.hidden = true;
+
+    addRow(card, 'التنبيه الأخير (وقت الصلاة)', 'يرن بعد المنبه الأول حتى لو أوقفته؛ بلا غفوة',
+      makeSelect('finalGap', [[5, 'بعد 5 دقائق'], [10, 'بعد 10 دقائق']], nat.gap, function (v) {
+        var n = getNative(); n.gap = Number(v); saveNative(n); schedule();
       }));
-    addRow(card, 'مستوى صوت المنبه', 'يعمل مع صوت الإشعارات في هاتفك',
+    addRow(card, 'مستوى صوت المنبه', 'يعمل على قناة صوت المنبه في هاتفك',
       makeSelect('alarmVolume', [['low', LEVELS.low], ['mid', LEVELS.mid], ['high', LEVELS.high]], nat.volume, function (v) {
         var n = getNative(); n.volume = v; saveNative(n); schedule();
       }));
 
-    var btn = document.createElement('button');
-    btn.id = 'testAlarmBtn';
-    btn.className = 'primary-btn full';
-    btn.textContent = 'تجربة المنبه بعد دقيقة';
-    btn.addEventListener('click', function () {
-      LN.schedule({ notifications: [{
-        id: 1, title: 'منبه صلاة الفجر', body: MESSAGE + ' (تجربة)',
-        schedule: { at: new Date(Date.now() + 60000), allowWhileIdle: true },
-        channelId: 'fajr_' + getNative().volume, actionTypeId: ACTION_TYPE
-      }] }).then(function () {
-        btn.textContent = 'سيرن المنبه بعد دقيقة — أغلق الشاشة وانتظر';
-      }).catch(function (e) { btn.textContent = 'تعذر ضبط التجربة'; console.warn(e); });
-    });
-    card.appendChild(btn);
+    var t1 = makeTestButton('testAlarmBtn', 'تجربة المنبه الأول', 'first');
+    var t2 = makeTestButton('testFinalBtn', 'تجربة التنبيه الأخير', 'final');
+    t2.style.marginTop = '8px';
+    card.appendChild(t1);
+    card.appendChild(t2);
   }
 
-  function makeChannels() {
-    var chain = Promise.resolve();
-    ['fajr', 'fajr_alarm'].forEach(function (old) { // قنوات قديمة
-      chain = chain.then(function () { return LN.deleteChannel ? LN.deleteChannel({ id: old }).catch(function () {}) : null; });
-    });
-    Object.keys(LEVELS).forEach(function (lv) {
-      chain = chain.then(function () {
-        return LN.createChannel({
-          id: 'fajr_' + lv, name: 'منبه الفجر - ' + LEVELS[lv],
-          description: 'منبه صلاة الفجر بصوت واضح واهتزاز',
-          importance: 5, visibility: 1, vibration: true, lights: true,
-          sound: 'fajr_' + lv + '.wav'
-        });
+  function cleanLegacy() {
+    // نسخ سابقة جدولت إشعارات عبر LocalNotifications؛ نلغيها حتى لا ترن مرتين
+    if (!LN) return Promise.resolve();
+    return LN.getPending().then(function (p) {
+      var old = (p && p.notifications) || [];
+      return old.length ? LN.cancel({ notifications: old.map(function (n) { return { id: n.id }; }) }) : null;
+    }).then(function () {
+      ['fajr', 'fajr_alarm', 'fajr_low', 'fajr_mid', 'fajr_high'].forEach(function (id) {
+        if (LN.deleteChannel) LN.deleteChannel({ id: id }).catch(function () {});
       });
-    });
-    return chain;
+    }).catch(function () {});
   }
 
   function init() {
     addNativeUI();
-    LN.requestPermissions().then(function () {
-      return LN.checkExactNotificationSetting ? LN.checkExactNotificationSetting() : { exact_alarm: 'granted' };
+    var perms = LN ? LN.requestPermissions() : Promise.resolve();
+    perms.catch(function () {}).then(function () {
+      return LN && LN.checkExactNotificationSetting ? LN.checkExactNotificationSetting() : { exact_alarm: 'granted' };
     }).then(function (st) {
       if (st && st.exact_alarm !== 'granted' && LN.changeExactNotificationSetting) {
         return LN.changeExactNotificationSetting(); // يفتح إعداد "المنبهات والتذكيرات"
       }
-    }).then(makeChannels).then(function () {
-      return LN.registerActionTypes({ types: [{ id: ACTION_TYPE, actions: [
-        { id: 'done', title: 'خلاص نضت', foreground: true },
-        { id: 'snooze', title: 'غفوة ' + SNOOZE_MIN + ' دقائق', foreground: true }
-      ] }] });
-    }).then(schedule).catch(function (e) { console.warn(e); });
+    }).catch(function () {}).then(cleanLegacy).then(function () {
+      // أندرويد 14+: السماح بالمنبه بشاشة كاملة (مرة واحدة فقط)
+      var asked = false;
+      try { asked = localStorage.getItem('sakina-fs-asked') === '1'; } catch (e) {}
+      return P.ensureFullScreen({ open: !asked }).then(function (r) {
+        if (r && r.allowed === false) { try { localStorage.setItem('sakina-fs-asked', '1'); } catch (e) {} }
+      });
+    }).catch(function () {}).then(schedule);
 
-    LN.addListener('localNotificationActionPerformed', function (ev) {
-      var n = ev.notification || {};
-      var id = n.id;
-      if (ev.actionId === 'done') {
-        // أوقف الرنين وألغِ التنبيه الثاني لنفس اليوم
-        var ids = [{ id: id }];
-        if (id >= 20000000 && id < SECOND_ID_OFFSET) ids.push({ id: id + SECOND_ID_OFFSET });
-        LN.cancel({ notifications: ids }).catch(function () {});
-      } else if (ev.actionId === 'snooze') {
-        LN.cancel({ notifications: [{ id: id }] }).catch(function () {}).then(function () {
-          return LN.schedule({ notifications: [{
-            id: 2, title: 'منبه صلاة الفجر', body: MESSAGE,
-            schedule: { at: new Date(Date.now() + SNOOZE_MIN * 60000), allowWhileIdle: true },
-            channelId: 'fajr_' + getNative().volume, actionTypeId: ACTION_TYPE
-          }] });
-        }).catch(function (e) { console.warn(e); });
-      }
-    });
-
-    // أعد البرمجة عند تغيير إعدادات الواجهة (app.js يحفظها أولاً ثم نقرأها)
-    ['saveSettingsBtn', 'refreshBtn'].forEach(function (id) {
-      var el = document.getElementById(id);
-      if (el) el.addEventListener('click', function () { setTimeout(schedule, 400); });
-    });
-    ['fajrAlarmToggle', 'leadMinutes'].forEach(function (id) {
-      var el = document.getElementById(id);
-      if (el) el.addEventListener('change', function () { setTimeout(schedule, 400); });
-    });
+    // app.js يطلق هذا الحدث عند تغيير الموقع أو الإعدادات
+    window.addEventListener('sakina-settings-changed', function () { schedule(); });
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

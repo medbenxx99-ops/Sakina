@@ -6,15 +6,13 @@ const prayerNames = [
   {key:"Maghrib",name:"المغرب",symbol:"☼"},
   {key:"Isha",name:"العشاء",symbol:"✦"}
 ];
-const defaults = {city:"Blida",country:"Algeria",lead:10,fajrEnabled:true};
+const defaults = {city:"Blida",country:"Algeria",label:"البليدة، الجزائر",lat:36.47,lon:2.83,tz:"Africa/Algiers",wilaya:"09",lead:10,fajrEnabled:true,onboarded:false};
 let settings = {...defaults};
 let timings = null;
 let deferredInstallPrompt = null;
 let activeTab = "morning";
 
 try { settings = {...defaults,...JSON.parse(localStorage.getItem("sakina-settings")||"{}")}; } catch {}
-$("cityInput").value = settings.city;
-$("countryInput").value = settings.country;
 $("leadMinutes").value = String(settings.lead);
 $("fajrAlarmToggle").checked = settings.fajrEnabled;
 
@@ -31,16 +29,26 @@ function formatTime(value){
 function todayArabic(){
   return new Intl.DateTimeFormat("ar-DZ",{weekday:"long",year:"numeric",month:"long",day:"numeric"}).format(new Date());
 }
+function saveSettings(){
+  try{ localStorage.setItem("sakina-settings",JSON.stringify(settings)); }catch{}
+  window.dispatchEvent(new Event("sakina-settings-changed"));
+}
+function locationLabel(){ return settings.label || `${settings.city}، ${settings.country}`; }
+function timingsUrl(dateString){
+  if(settings.lat!=null && settings.lon!=null){
+    const tz = settings.tz ? `&timezonestring=${encodeURIComponent(settings.tz)}` : "";
+    return `https://api.aladhan.com/v1/timings/${dateString}?latitude=${settings.lat}&longitude=${settings.lon}&method=3${tz}`;
+  }
+  return `https://api.aladhan.com/v1/timingsByCity/${dateString}?city=${encodeURIComponent(settings.city)}&country=${encodeURIComponent(settings.country)}&method=3`;
+}
 function setStatus(message){ $("statusMessage").textContent = message; }
 
 async function loadPrayerTimes(){
   $("prayerList").innerHTML = '<div class="loading">جارٍ جلب مواقيت الصلاة...</div>';
   setStatus("");
-  const city = encodeURIComponent(settings.city);
-  const country = encodeURIComponent(settings.country);
   const date = new Date();
   const dateString = `${String(date.getDate()).padStart(2,"0")}-${String(date.getMonth()+1).padStart(2,"0")}-${date.getFullYear()}`;
-  const url = `https://api.aladhan.com/v1/timingsByCity/${dateString}?city=${city}&country=${country}&method=3`;
+  const url = timingsUrl(dateString);
   try{
     const response = await fetch(url,{cache:"no-store"});
     if(!response.ok) throw new Error("تعذر الاتصال بمصدر المواقيت");
@@ -48,7 +56,7 @@ async function loadPrayerTimes(){
     if(json.code !== 200 || !json.data?.timings) throw new Error("لم تصل بيانات المواقيت");
     timings = json.data.timings;
     $("todayLabel").textContent = todayArabic();
-    $("cityLabel").textContent = `${settings.city}، ${settings.country}`;
+    $("cityLabel").textContent = locationLabel(); $("locationLabel").textContent = locationLabel();
     $("calculationLabel").textContent = "طريقة الحساب: MWL";
     renderPrayerTimes();
     updateNextPrayer();
@@ -97,6 +105,7 @@ let alarmTimer = null;
 function scheduleForegroundAlarm(){
   if(alarmTimer) clearTimeout(alarmTimer);
   if(!timings || !settings.fajrEnabled) return;
+  if(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) return; // المنبه الأصلي يتكفل
   const now = new Date();
   let fajr = getPrayerDate("Fajr");
   if(fajr <= now) fajr.setDate(fajr.getDate()+1);
@@ -130,23 +139,62 @@ async function requestNotifications(){
 $("permissionBtn").addEventListener("click",requestNotifications);
 $("refreshBtn").addEventListener("click",loadPrayerTimes);
 $("saveSettingsBtn").addEventListener("click",()=>{
-  settings.city=$("cityInput").value.trim()||"Blida";
-  settings.country=$("countryInput").value.trim()||"Algeria";
   settings.lead=Number($("leadMinutes").value);
   settings.fajrEnabled=$("fajrAlarmToggle").checked;
-  localStorage.setItem("sakina-settings",JSON.stringify(settings));
+  saveSettings();
   loadPrayerTimes();
 });
 $("fajrAlarmToggle").addEventListener("change",e=>{
   settings.fajrEnabled=e.target.checked;
-  localStorage.setItem("sakina-settings",JSON.stringify(settings));
+  saveSettings();
   scheduleForegroundAlarm();
 });
 $("leadMinutes").addEventListener("change",e=>{
   settings.lead=Number(e.target.value);
-  localStorage.setItem("sakina-settings",JSON.stringify(settings));
+  saveSettings();
   scheduleForegroundAlarm();
 });
+
+/* ===== اختيار البلد والولاية ===== */
+function fillSelect(el,items,valueFn,textFn){ el.innerHTML = items.map(i=>`<option value="${valueFn(i)}">${textFn(i)}</option>`).join(""); }
+fillSelect($("obCountry"),COUNTRIES,c=>c[0],c=>c[1]);
+fillSelect($("obWilaya"),WILAYAS,w=>w[0],w=>`${w[0]} - ${w[1]}`);
+function syncOnboardingFields(){
+  const dz = $("obCountry").value==="Algeria";
+  $("obWilayaRow").hidden = !dz;
+  $("obCityRow").hidden = dz;
+  $("obError").textContent = "";
+}
+$("obCountry").addEventListener("change",syncOnboardingFields);
+function openOnboarding(first){
+  $("obCountry").value = settings.country && COUNTRIES.some(c=>c[0]===settings.country) ? settings.country : "Algeria";
+  if(settings.wilaya) $("obWilaya").value = settings.wilaya;
+  $("obCity").value = settings.country!=="Algeria" ? (settings.city||"") : "";
+  syncOnboardingFields();
+  $("obClose").hidden = first;
+  $("onboarding").hidden = false;
+  document.body.style.overflow = "hidden";
+}
+function closeOnboarding(){ $("onboarding").hidden = true; document.body.style.overflow = ""; }
+$("obClose").addEventListener("click",closeOnboarding);
+$("changeLocationBtn").addEventListener("click",()=>openOnboarding(false));
+$("obStart").addEventListener("click",()=>{
+  const country = $("obCountry").value;
+  if(country==="Algeria"){
+    const w = WILAYAS.find(x=>x[0]===$("obWilaya").value) || WILAYAS[8];
+    Object.assign(settings,{country:"Algeria",city:w[2],label:`${w[1]}، الجزائر`,lat:w[3],lon:w[4],tz:"Africa/Algiers",wilaya:w[0]});
+  }else{
+    const city = $("obCity").value.trim();
+    if(!city){ $("obError").textContent = "اكتب اسم المدينة بالإنجليزية (مثال: Paris)"; return; }
+    const ar = COUNTRIES.find(c=>c[0]===country)[1];
+    Object.assign(settings,{country,city,label:`${city}، ${ar}`,lat:null,lon:null,tz:null,wilaya:null});
+  }
+  settings.onboarded = true;
+  saveSettings();
+  closeOnboarding();
+  loadPrayerTimes();
+});
+if(!settings.onboarded) openOnboarding(true);
 setInterval(()=>{updateNextPrayer();},1000);
 
 function renderDhikr(){

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sk_notif_title_first">منبه صلاة الفجر</string>
+    <string name="sk_notif_text_first">اقترب موعد صلاة الفجر، استعد للقيام</string>
+    <string name="sk_notif_title_final">حان وقت صلاة الفجر</string>
+    <string name="sk_notif_text_final">قم للصلاة</string>
+    <string name="sk_stop_sound">إيقاف الصوت</string>
+    <string name="sk_channel_name">منبه الفجر</string>
+    <string name="sk_channel_desc">منبه صلاة الفجر بشاشة كاملة وصوت واهتزاز</string>
+
+    <string name="sk_title_first">اقترب موعد صلاة الفجر، استعد للقيام</string>
+    <string name="sk_title_final_now">حان وقت صلاة الفجر</string>
+    <string name="sk_title_final_soon">اقترب أذان الفجر، هذا التنبيه الأخير</string>
+    <string name="sk_sub_adhan">أذان الفجر الساعة %1$s</string>
+    <string name="sk_sub_final">قم للصلاة قبل أن يفوتك الوقت</string>
+
+    <string name="sk_btn_snooze">غفوة 5 دقائق</string>
+    <string name="sk_btn_adhkar">أذكار الاستيقاظ من النوم</string>
+    <string name="sk_btn_done">خلاص نضت</string>
+    <string name="sk_btn_prayed">قمت للصلاة</string>
+    <string name="sk_btn_back">رجوع</string>
+    <string name="sk_snooze_toast">سيرن المنبه بعد 5 دقائق</string>
+
+    <string name="sk_adhkar_title">أذكار الاستيقاظ من النوم</string>
+    <string name="sk_wake_1">الْحَمْدُ لِلَّهِ الَّذِي أَحْيَانَا بَعْدَ مَا أَمَاتَنَا وَإِلَيْهِ النُّشُورُ.</string>
+    <string name="sk_wake_2">الْحَمْدُ لِلَّهِ الَّذِي عَافَانِي فِي جَسَدِي، وَرَدَّ عَلَيَّ رُوحِي، وَأَذِنَ لِي بِذِكْرِهِ.</string>
+    <string name="sk_wake_3">لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ، سُبْحَانَ اللَّهِ، وَالْحَمْدُ لِلَّهِ، وَلَا إِلَهَ إِلَّا اللَّهُ، وَاللَّهُ أَكْبَرُ، وَلَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ.</string>
+    <string name="sk_wake_4">أَشْهَدُ أَنْ لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، وَأَشْهَدُ أَنَّ مُحَمَّدًا عَبْدُهُ وَرَسُولُهُ. (بعد الوضوء)</string>
+</resources>

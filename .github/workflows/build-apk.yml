@@ -26,9 +26,8 @@ jobs:
       - name: Prepare web files
         run: |
           mkdir www
-          cp index.html app.js adhkar-data.js style.css manifest.webmanifest sw.js native-alarm.js www/
+          cp index.html style.css manifest.webmanifest *.js www/
           cp -r icons www/icons
-          # native-alarm.js is already referenced from index.html
           # service worker not needed inside the native app
           sed -i 's#"serviceWorker" in navigator#false#g' www/app.js
 
@@ -38,16 +37,13 @@ jobs:
       - name: Add Android platform
         run: npx cap add android
 
-      - name: Patch manifest permissions
+      - name: Add native alarm (Java, resources, manifest)
         run: |
-          M=android/app/src/main/AndroidManifest.xml
-          sed -i 's#<application#<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>\n    <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>\n    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>\n    <uses-permission android:name="android.permission.WAKE_LOCK"/>\n    <uses-permission android:name="android.permission.VIBRATE"/>\n    <application#' $M
-          cat $M
-
-      - name: Add alarm sound
-        run: |
-          mkdir -p android/app/src/main/res/raw
-          cp native/*.wav android/app/src/main/res/raw/
+          PKG=android/app/src/main/java/com/sakina/prayeralarm
+          mkdir -p $PKG
+          cp native/android/*.java $PKG/
+          cp -r native/res/* android/app/src/main/res/
+          python3 native/patch_manifest.py android/app/src/main/AndroidManifest.xml
 
       - name: Use fixed signing key (so updates install over old versions)
         run: |
