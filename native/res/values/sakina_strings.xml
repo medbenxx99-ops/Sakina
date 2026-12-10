@@ -8,6 +8,12 @@
     <string name="sk_channel_name">منبه الفجر</string>
     <string name="sk_channel_desc">منبه صلاة الفجر بشاشة كاملة وصوت واهتزاز</string>
 
+    <string name="sk_adhan_title">حان الآن موعد أذان %1$s</string>
+    <string name="sk_adhan_text">حان وقت الصلاة</string>
+    <string name="sk_stop_adhan">إيقاف الأذان</string>
+    <string name="sk_channel_adhan">الأذان</string>
+    <string name="sk_channel_adhan_desc">تشغيل الأذان عند دخول وقت الصلاة</string>
+
     <string name="sk_title_first">اقترب موعد صلاة الفجر، استعد للقيام</string>
     <string name="sk_title_final_now">حان وقت صلاة الفجر</string>
     <string name="sk_title_final_soon">اقترب أذان الفجر، هذا التنبيه الأخير</string>

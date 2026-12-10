@@ -20,12 +20,14 @@ import android.os.PowerManager;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 
-/** Plays the alarm sound with vibration and shows the full-screen alarm. */
+/** Plays the Fajr alarm (sound + vibration + full-screen) or the adhan (sound + notification). */
 public class AlarmService extends Service {
   static final String ACTION_STOP = "com.sakina.prayeralarm.STOP";
   static final String CHANNEL_ID = "sakina_alarm_v2";
+  static final String ADHAN_CHANNEL_ID = "sakina_adhan_v1";
   static final int NOTIF_ID = 7731;
   private static final long MAX_RING_MS = 150000L;
+  private static final long MAX_ADHAN_MS = 8 * 60 * 1000L;
 
   private MediaPlayer player;
   private Vibrator vibrator;
@@ -66,35 +68,59 @@ public class AlarmService extends Service {
 
     String kind = intent.getStringExtra("kind");
     if (kind == null) kind = "first";
+    boolean isAdhan = "adhan".equals(kind);
     boolean isFinal = "final".equals(kind);
 
-    createChannel();
-
-    Intent ui = new Intent(this, AlarmActivity.class);
-    if (intent.getExtras() != null) ui.putExtras(intent.getExtras());
-    ui.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-    PendingIntent uiPi = PendingIntent.getActivity(this, isFinal ? 7002 : 7001, ui,
-        PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    createChannels();
 
     Intent stop = new Intent(this, AlarmService.class);
     stop.setAction(ACTION_STOP);
     PendingIntent stopPi = PendingIntent.getService(this, 7003, stop,
         PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
-    Notification.Builder b = Build.VERSION.SDK_INT >= 26
-        ? new Notification.Builder(this, CHANNEL_ID)
-        : new Notification.Builder(this);
-    b.setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-        .setContentTitle(getString(isFinal ? R.string.sk_notif_title_final : R.string.sk_notif_title_first))
-        .setContentText(getString(isFinal ? R.string.sk_notif_text_final : R.string.sk_notif_text_first))
-        .setCategory(Notification.CATEGORY_ALARM)
-        .setVisibility(Notification.VISIBILITY_PUBLIC)
-        .setOngoing(true)
-        .setAutoCancel(false)
-        .setContentIntent(uiPi)
-        .setFullScreenIntent(uiPi, true)
-        .addAction(0, getString(R.string.sk_stop_sound), stopPi);
-    if (Build.VERSION.SDK_INT < 26) b.setPriority(Notification.PRIORITY_MAX);
+    Intent ui;
+    PendingIntent uiPi;
+    Notification.Builder b;
+    if (isAdhan) {
+      // The adhan: a plain notification, tapping it opens the app.
+      ui = getPackageManager().getLaunchIntentForPackage(getPackageName());
+      if (ui == null) ui = new Intent(this, MainActivity.class);
+      uiPi = PendingIntent.getActivity(this, 7004, ui,
+          PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+      String label = intent.getStringExtra("label");
+      if (label == null) label = "";
+      b = Build.VERSION.SDK_INT >= 26
+          ? new Notification.Builder(this, ADHAN_CHANNEL_ID)
+          : new Notification.Builder(this);
+      b.setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+          .setContentTitle(getString(R.string.sk_adhan_title, label))
+          .setContentText(getString(R.string.sk_adhan_text))
+          .setCategory(Notification.CATEGORY_ALARM)
+          .setVisibility(Notification.VISIBILITY_PUBLIC)
+          .setOngoing(true)
+          .setContentIntent(uiPi)
+          .addAction(0, getString(R.string.sk_stop_adhan), stopPi);
+    } else {
+      ui = new Intent(this, AlarmActivity.class);
+      if (intent.getExtras() != null) ui.putExtras(intent.getExtras());
+      ui.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+      uiPi = PendingIntent.getActivity(this, isFinal ? 7002 : 7001, ui,
+          PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+      b = Build.VERSION.SDK_INT >= 26
+          ? new Notification.Builder(this, CHANNEL_ID)
+          : new Notification.Builder(this);
+      b.setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+          .setContentTitle(getString(isFinal ? R.string.sk_notif_title_final : R.string.sk_notif_title_first))
+          .setContentText(getString(isFinal ? R.string.sk_notif_text_final : R.string.sk_notif_text_first))
+          .setCategory(Notification.CATEGORY_ALARM)
+          .setVisibility(Notification.VISIBILITY_PUBLIC)
+          .setOngoing(true)
+          .setAutoCancel(false)
+          .setContentIntent(uiPi)
+          .setFullScreenIntent(uiPi, true)
+          .addAction(0, getString(R.string.sk_stop_sound), stopPi);
+    }
+    if (Build.VERSION.SDK_INT < 26) b.setPriority(isAdhan ? Notification.PRIORITY_DEFAULT : Notification.PRIORITY_MAX);
     Notification n = b.build();
 
     try {
@@ -109,46 +135,107 @@ public class AlarmService extends Service {
     }
 
     silence();
-    startRinging();
-
-    // Try to open the alarm screen directly (the full-screen notification is the fallback).
-    try {
-      startActivity(ui);
-    } catch (Exception ignored) {
+    if (isAdhan) {
+      startAdhan();
+    } else {
+      startRinging();
+      // Try to open the alarm screen directly (the full-screen notification is the fallback).
+      try {
+        startActivity(ui);
+      } catch (Exception ignored) {
+      }
     }
 
     handler.removeCallbacks(timeout);
-    handler.postDelayed(timeout, MAX_RING_MS);
+    handler.postDelayed(timeout, isAdhan ? MAX_ADHAN_MS : MAX_RING_MS);
     return START_NOT_STICKY;
   }
 
-  private void createChannel() {
+  private void createChannels() {
     if (Build.VERSION.SDK_INT < 26) return;
     NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
     if (nm == null) return;
+
     NotificationChannel ch = new NotificationChannel(CHANNEL_ID, getString(R.string.sk_channel_name), NotificationManager.IMPORTANCE_HIGH);
     ch.setDescription(getString(R.string.sk_channel_desc));
     ch.setSound(null, null);
     ch.enableVibration(false);
     ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
     nm.createNotificationChannel(ch);
+
+    NotificationChannel ad = new NotificationChannel(ADHAN_CHANNEL_ID, getString(R.string.sk_channel_adhan), NotificationManager.IMPORTANCE_DEFAULT);
+    ad.setDescription(getString(R.string.sk_channel_adhan_desc));
+    ad.setSound(null, null);
+    ad.enableVibration(false);
+    ad.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+    nm.createNotificationChannel(ad);
+  }
+
+  private static float levelToFraction(String level) {
+    return "low".equals(level) ? 0.4f : "mid".equals(level) ? 0.7f : 1.0f;
+  }
+
+  private AudioAttributes alarmAttrs() {
+    return new AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_ALARM)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+        .build();
+  }
+
+  private void applyStreamVolume(String level) {
+    try {
+      int max = audio.getStreamMaxVolume(AudioManager.STREAM_ALARM);
+      if (savedVolume < 0) savedVolume = audio.getStreamVolume(AudioManager.STREAM_ALARM);
+      audio.setStreamVolume(AudioManager.STREAM_ALARM, Math.max(1, Math.round(max * levelToFraction(level))), 0);
+    } catch (Exception ignored) {
+    }
+  }
+
+  private void acquireWakeLock(long ms) {
+    try {
+      PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+      if (pm != null) {
+        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "sakina:alarm");
+        wakeLock.acquire(ms + 10000L);
+      }
+    } catch (Exception ignored) {
+    }
+  }
+
+  /** The adhan: plays once, no vibration; ends by itself. */
+  private void startAdhan() {
+    audio = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+    applyStreamVolume(AlarmScheduler.getAdhanVolume(this));
+    AudioAttributes attrs = alarmAttrs();
+    int res = getResources().getIdentifier("adhan", "raw", getPackageName());
+    try {
+      if (res != 0) player = MediaPlayer.create(this, res, attrs, audio.generateAudioSessionId());
+    } catch (Exception e) {
+      player = null;
+    }
+    if (player != null) {
+      try {
+        player.setLooping(false);
+        player.setOnCompletionListener(new MediaPlayer.OnCompletionListener() {
+          @Override
+          public void onCompletion(MediaPlayer mp) {
+            handler.removeCallbacks(timeout);
+            silence();
+            stopForeground(true);
+            stopSelf();
+          }
+        });
+        player.start();
+      } catch (Exception ignored) {
+      }
+    }
+    acquireWakeLock(MAX_ADHAN_MS);
   }
 
   private void startRinging() {
     audio = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
-    String level = AlarmScheduler.getVolume(this);
-    try {
-      int max = audio.getStreamMaxVolume(AudioManager.STREAM_ALARM);
-      if (savedVolume < 0) savedVolume = audio.getStreamVolume(AudioManager.STREAM_ALARM);
-      float f = "low".equals(level) ? 0.4f : "mid".equals(level) ? 0.7f : 1.0f;
-      audio.setStreamVolume(AudioManager.STREAM_ALARM, Math.max(1, Math.round(max * f)), 0);
-    } catch (Exception ignored) {
-    }
-
-    AudioAttributes attrs = new AudioAttributes.Builder()
-        .setUsage(AudioAttributes.USAGE_ALARM)
-        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-        .build();
+    applyStreamVolume(AlarmScheduler.getVolume(this));
+    AudioAttributes attrs = alarmAttrs();
 
     int res = getResources().getIdentifier("fajr_alarm", "raw", getPackageName());
     try {
@@ -187,14 +274,7 @@ public class AlarmService extends Service {
     } catch (Exception ignored) {
     }
 
-    try {
-      PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
-      if (pm != null) {
-        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "sakina:alarm");
-        wakeLock.acquire(MAX_RING_MS + 10000L);
-      }
-    } catch (Exception ignored) {
-    }
+    acquireWakeLock(MAX_RING_MS);
   }
 
   private void silence() {

@@ -30,6 +30,14 @@ final class AlarmScheduler {
     return prefs(c).getString("volume", "high");
   }
 
+  static void saveAdhanVolume(Context c, String v) {
+    prefs(c).edit().putString("adhanVolume", v == null ? "mid" : v).apply();
+  }
+
+  static String getAdhanVolume(Context c) {
+    return prefs(c).getString("adhanVolume", "mid");
+  }
+
   private static JSONArray load(Context c) {
     try {
       return new JSONArray(prefs(c).getString("list", "[]"));
@@ -108,14 +116,16 @@ final class AlarmScheduler {
   }
 
   /** One-off test alarm (not persisted). */
-  static void test(Context c, String kind, int seconds) {
+  static void test(Context c, String kind, int seconds, String label) {
     try {
       long at = System.currentTimeMillis() + seconds * 1000L;
       boolean isFinal = "final".equals(kind);
+      boolean isAdhan = "adhan".equals(kind);
       JSONObject o = new JSONObject();
-      o.put("id", isFinal ? 2 : 1);
+      o.put("id", isAdhan ? 3 : (isFinal ? 2 : 1));
       o.put("at", at);
-      o.put("kind", isFinal ? "final" : "first");
+      o.put("kind", isAdhan ? "adhan" : (isFinal ? "final" : "first"));
+      o.put("label", label == null ? "" : label);
       o.put("finalAt", isFinal ? at : at + 10 * 60 * 1000L);
       o.put("adhanAt", isFinal ? at : at + 10 * 60 * 1000L);
       set(c, o);
@@ -129,6 +139,7 @@ final class AlarmScheduler {
     if (o != null) {
       i.putExtra("id", o.optInt("id"));
       i.putExtra("kind", o.optString("kind", "first"));
+      i.putExtra("label", o.optString("label", ""));
       i.putExtra("finalAt", o.optLong("finalAt", 0));
       i.putExtra("adhanAt", o.optLong("adhanAt", 0));
     }
@@ -142,9 +153,13 @@ final class AlarmScheduler {
     PendingIntent pi = pendingFor(c, o, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     Intent show = new Intent(c, MainActivity.class);
     PendingIntent showPi = PendingIntent.getActivity(c, 0, show, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    boolean adhan = "adhan".equals(o.optString("kind"));
     try {
       if (Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms()) {
         am.set(AlarmManager.RTC_WAKEUP, at, pi);
+      } else if (adhan) {
+        // الأذان: منبه دقيق بدون أيقونة "منبه" في شريط الحالة
+        am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
       } else {
         am.setAlarmClock(new AlarmManager.AlarmClockInfo(at, showPi), pi);
       }

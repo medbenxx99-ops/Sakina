@@ -23,6 +23,7 @@ public class SakinaAlarmPlugin extends Plugin {
       String volume = call.getString("volume", "high");
       Context c = getContext();
       AlarmScheduler.saveVolume(c, volume);
+      AlarmScheduler.saveAdhanVolume(c, call.getString("adhanVolume", "mid"));
       if (alarms == null) alarms = new JSArray();
       AlarmScheduler.replaceAll(c, alarms);
       JSObject ret = new JSObject();
@@ -51,6 +52,19 @@ public class SakinaAlarmPlugin extends Plugin {
     }
   }
 
+  /** Stops the alarm or adhan sound that is playing. */
+  @PluginMethod
+  public void stopSound(PluginCall call) {
+    try {
+      Intent s = new Intent(getContext(), AlarmService.class);
+      s.setAction(AlarmService.ACTION_STOP);
+      getContext().startService(s);
+      call.resolve();
+    } catch (Exception e) {
+      call.reject(String.valueOf(e.getMessage()));
+    }
+  }
+
   @PluginMethod
   public void cancelAll(PluginCall call) {
     try {
@@ -67,7 +81,8 @@ public class SakinaAlarmPlugin extends Plugin {
       String kind = call.getString("kind", "first");
       Integer seconds = call.getInt("seconds", 20);
       AlarmScheduler.saveVolume(getContext(), call.getString("volume", AlarmScheduler.getVolume(getContext())));
-      AlarmScheduler.test(getContext(), kind, seconds == null ? 20 : seconds);
+      AlarmScheduler.saveAdhanVolume(getContext(), call.getString("adhanVolume", AlarmScheduler.getAdhanVolume(getContext())));
+      AlarmScheduler.test(getContext(), kind, seconds == null ? 20 : seconds, call.getString("label", ""));
       call.resolve();
     } catch (Exception e) {
       call.reject(String.valueOf(e.getMessage()));

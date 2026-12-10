@@ -10,6 +10,8 @@
   var DAYS_AHEAD = 30;
   var FINAL_OFFSET = 100000000; // id التنبيه الأخير = id الأول + هذا
   var LEVELS = { low: 'منخفض', mid: 'متوسط', high: 'عالٍ' };
+  var ADHAN_OFFSET = 300000000; // id الأذان = 300000000 + (yyyymmdd-20000000)*10 + رقم الصلاة
+  var PRAYERS = [['Fajr', 'الفجر', 1], ['Dhuhr', 'الظهر', 2], ['Asr', 'العصر', 3], ['Maghrib', 'المغرب', 4], ['Isha', 'العشاء', 5]];
 
   // إعدادات الواجهة (يحفظها app.js): الموقع، المدة قبل الأذان، التفعيل
   function getSettings() {
@@ -24,11 +26,13 @@
 
   // إعدادات المنبه الأصلي: بعد كم دقيقة التنبيه الأخير، ومستوى الصوت
   function getNative() {
-    var n = { gap: 10, volume: 'high' };
+    var n = { gap: 10, volume: 'high', adhanVol: 'mid', adhan: { Fajr: false, Dhuhr: true, Asr: true, Maghrib: true, Isha: true } };
     try {
       var j = JSON.parse(localStorage.getItem('sakina-native2') || '{}');
       if (j.gap === 5 || j.gap === 10) n.gap = j.gap;
       if (LEVELS[j.volume]) n.volume = j.volume;
+      if (LEVELS[j.adhanVol]) n.adhanVol = j.adhanVol;
+      if (j.adhan) for (var k in n.adhan) if (typeof j.adhan[k] === 'boolean') n.adhan[k] = j.adhan[k];
     } catch (e) {}
     return n;
   }
@@ -63,9 +67,10 @@
     var s = getSettings(), nat = getNative();
     var now = new Date();
     var next = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+    var anyAdhan = PRAYERS.some(function (p) { return nat.adhan[p[0]]; });
     var work;
-    if (!s.fajrEnabled) {
-      work = P.schedule({ alarms: [], volume: nat.volume });
+    if (!s.fajrEnabled && !anyAdhan) {
+      work = P.schedule({ alarms: [], volume: nat.volume, adhanVolume: nat.adhanVol });
     } else {
       work = Promise.all([
         getMonth(s, now.getFullYear(), now.getMonth() + 1),
@@ -82,14 +87,28 @@
           var adhan = new Date(+g[2], +g[1] - 1, +g[0], +t[1], +t[2], 0);
           var firstAt = new Date(adhan.getTime() - s.lead * 60000);
           var finalAt = new Date(firstAt.getTime() + nat.gap * 60000);
-          if (firstAt > now && firstAt <= limit) {
+          if (s.fajrEnabled && firstAt > now && firstAt <= limit) {
             alarms.push({ id: id, at: firstAt.getTime(), kind: 'first', finalAt: finalAt.getTime(), adhanAt: adhan.getTime() });
           }
-          if (finalAt > now && finalAt <= limit) {
+          if (s.fajrEnabled && finalAt > now && finalAt <= limit) {
             alarms.push({ id: id + FINAL_OFFSET, at: finalAt.getTime(), kind: 'final', finalAt: finalAt.getTime(), adhanAt: adhan.getTime() });
           }
+          // الأذان لكل صلاة مفعّلة
+          PRAYERS.forEach(function (p) {
+            if (!nat.adhan[p[0]]) return;
+            var pt = String(d.timings[p[0]]).match(/(\d{1,2}):(\d{2})/);
+            if (!pt) return;
+            var at = new Date(+g[2], +g[1] - 1, +g[0], +pt[1], +pt[2], 0).getTime();
+            // أذان الفجر: لا يتداخل مع المنبه، فيؤخَّر ما بعد التنبيه الأخير إن لزم
+            if (p[0] === 'Fajr' && s.fajrEnabled && at > finalAt.getTime() - 60000 && at < finalAt.getTime() + 180000) {
+              at = finalAt.getTime() + 180000;
+            }
+            if (at > now.getTime() && at <= limit.getTime()) {
+              alarms.push({ id: ADHAN_OFFSET + (id - 20000000) * 10 + p[2], at: at, kind: 'adhan', label: p[1] });
+            }
+          });
         });
-        return P.schedule({ alarms: alarms, volume: nat.volume });
+        return P.schedule({ alarms: alarms, volume: nat.volume, adhanVolume: nat.adhanVol });
       });
     }
     work.catch(function (e) { console.warn('Sakina alarm error', e); }).then(function () {
@@ -152,6 +171,47 @@
       makeSelect('alarmVolume', [['low', LEVELS.low], ['mid', LEVELS.mid], ['high', LEVELS.high]], nat.volume, function (v) {
         var n = getNative(); n.volume = v; saveNative(n); schedule();
       }));
+
+    // ===== الأذان لكل صلاة =====
+    var head = document.createElement('div');
+    head.className = 'setting-row';
+    head.innerHTML = '<div><b>الأذان عند دخول الوقت</b><small>فعّل الصلوات التي تريد سماع الأذان عندها</small></div>';
+    card.insertBefore(head, document.getElementById('saveSettingsBtn') || null);
+    PRAYERS.forEach(function (p) {
+      var row = document.createElement('div');
+      row.className = 'setting-row';
+      var hint = p[0] === 'Fajr' ? 'مطفأ افتراضياً؛ المنبه يؤدي الغرض' : '';
+      row.innerHTML = '<div><b>أذان ' + p[1] + '</b>' + (hint ? '<small>' + hint + '</small>' : '') + '</div>' +
+        '<label class="switch"><input id="adhan' + p[0] + '" type="checkbox"><span></span></label>';
+      card.insertBefore(row, document.getElementById('saveSettingsBtn') || null);
+      var input = row.querySelector('input');
+      input.checked = !!nat.adhan[p[0]];
+      input.addEventListener('change', function () {
+        var n = getNative(); n.adhan[p[0]] = input.checked; saveNative(n); schedule();
+      });
+    });
+    addRow(card, 'مستوى صوت الأذان', 'يعمل على قناة صوت المنبه في هاتفك',
+      makeSelect('adhanVolume', [['low', LEVELS.low], ['mid', LEVELS.mid], ['high', LEVELS.high]], nat.adhanVol, function (v) {
+        var n = getNative(); n.adhanVol = v; saveNative(n); schedule();
+      }));
+    var ta = document.createElement('button');
+    ta.id = 'testAdhanBtn';
+    ta.className = 'primary-btn full';
+    ta.textContent = 'تجربة الأذان';
+    ta.addEventListener('click', function () {
+      P.test({ kind: 'adhan', seconds: 3, label: 'الظهر', adhanVolume: getNative().adhanVol }).then(function () {
+        ta.textContent = 'سيبدأ الأذان بعد ثوانٍ...';
+        setTimeout(function () { ta.textContent = 'تجربة الأذان'; }, 8000);
+      }).catch(function (e) { ta.textContent = 'تعذرت التجربة'; console.warn(e); });
+    });
+    var sa = document.createElement('button');
+    sa.id = 'stopAdhanBtn';
+    sa.className = 'primary-btn full';
+    sa.style.cssText = 'margin-top:8px;background:#2a3a55;color:#fff';
+    sa.textContent = 'إيقاف الأذان / المنبه';
+    sa.addEventListener('click', function () { P.stopSound().catch(function () {}); });
+    card.appendChild(ta);
+    card.appendChild(sa);
 
     var t1 = makeTestButton('testAlarmBtn', 'تجربة المنبه الأول', 'first');
     var t2 = makeTestButton('testFinalBtn', 'تجربة التنبيه الأخير', 'final');

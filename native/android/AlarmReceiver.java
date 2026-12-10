@@ -17,7 +17,8 @@ public class AlarmReceiver extends BroadcastReceiver {
         context.startService(service);
       }
     } catch (Exception e) {
-      // Fallback: try to show the alarm screen directly.
+      // Fallback: try to show the alarm screen directly (not for the adhan).
+      if ("adhan".equals(intent.getStringExtra("kind"))) return;
       try {
         Intent ui = new Intent(context, AlarmActivity.class);
         if (intent.getExtras() != null) ui.putExtras(intent.getExtras());
