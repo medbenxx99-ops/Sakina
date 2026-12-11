@@ -120,9 +120,7 @@ function renderPrayerTimes(){
       <time class="prayer-time">${formatTime(timings[p.key])}</time>
     </div>`;
   }).join("");
-  const i0 = prayerNames.findIndex(p=>p.key===nextKey);
-  const ordered = prayerNames.map((_,k)=>prayerNames[(i0+k)%5]);
-  $("homeTimes").innerHTML = ordered.map(p=>`<div class="time-chip ${p.key===nextKey?"active":""}">
+  $("homeTimes").innerHTML = prayerNames.map(p=>`<div class="time-chip ${p.key===nextKey?"active":""}">
       <span class="tc-ic">${SVG[p.key]}</span><span class="tc-name">${p.name}</span><b>${formatTime(timings[p.key])}</b></div>`).join("");
 }
 function pad2(n){ return String(n).padStart(2,"0"); }
@@ -440,9 +438,8 @@ function applyTheme(t){
 (function(){
   let t="light"; try{ t=localStorage.getItem("sakina-theme")==="dark"?"dark":"light"; }catch{}
   applyTheme(t);
-  $("themeBtn").addEventListener("click",()=>{
-    t=t==="light"?"dark":"light";
-    try{ localStorage.setItem("sakina-theme",t); }catch{}
-    applyTheme(t);
-  });
+  const sw=$("darkModeToggle"); if(sw) sw.checked=(t==="dark");
+  const setT=v=>{ t=v; try{ localStorage.setItem("sakina-theme",t); }catch{} applyTheme(t); if(sw) sw.checked=(t==="dark"); };
+  $("themeBtn").addEventListener("click",()=>setT(t==="light"?"dark":"light"));
+  if(sw) sw.addEventListener("change",e=>setT(e.target.checked?"dark":"light"));
 })();

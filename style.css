@@ -143,3 +143,4 @@ svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-l
 :root:not([data-theme="light"]) .bottom-nav{background:var(--panel2)}
 @media(max-width:360px){.next-time{font-size:52px}.ring{width:104px;height:104px}.brand h1{font-size:32px}}
 #view-settings .card:not(.settings-card){padding:16px}
+:root:not([data-theme="light"]) .time-chip.active{background:linear-gradient(160deg,#c9a24d,#a67c1f);color:#fff;border-color:transparent}
