@@ -12,5 +12,9 @@ public class BootReceiver extends BroadcastReceiver {
       AlarmScheduler.rescheduleFromPrefs(context);
     } catch (Exception ignored) {
     }
+    try {
+      DhikrScheduler.schedule(context);
+    } catch (Exception ignored) {
+    }
   }
 }

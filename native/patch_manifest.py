@@ -15,6 +15,7 @@ perms = [
     "android.permission.FOREGROUND_SERVICE",
     "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
     "android.permission.USE_FULL_SCREEN_INTENT",
+    "android.permission.SYSTEM_ALERT_WINDOW",
 ]
 perm_xml = "".join('    <uses-permission android:name="%s" />\n' % p for p in perms)
 
@@ -36,6 +37,8 @@ components = '''
             android:foregroundServiceType="mediaPlayback" />
 
         <receiver android:name=".AlarmReceiver" android:exported="false" />
+
+        <receiver android:name=".DhikrReceiver" android:exported="false" />
 
         <receiver android:name=".BootReceiver" android:exported="true">
             <intent-filter>

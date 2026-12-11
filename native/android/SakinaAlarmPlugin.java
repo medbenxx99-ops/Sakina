@@ -4,6 +4,7 @@ import android.app.NotificationManager;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
+import org.json.JSONArray;
 import android.os.Build;
 import android.provider.Settings;
 import com.getcapacitor.JSArray;
@@ -113,5 +114,67 @@ public class SakinaAlarmPlugin extends Plugin {
     }
     ret.put("allowed", allowed);
     call.resolve(ret);
+  }
+
+  /** Floating dhikr bubble: saves the settings and (re)arms or cancels the repeating alarm. */
+  @PluginMethod
+  public void dhikrConfigure(PluginCall call) {
+    try {
+      Context c = getContext();
+      Boolean en = call.getBoolean("enabled", false);
+      Integer interval = call.getInt("intervalMin", 30);
+      Integer duration = call.getInt("durationSec", 6);
+      Boolean quiet = call.getBoolean("quiet", true);
+      JSArray texts = call.getArray("texts");
+      DhikrScheduler.save(c, en != null && en, interval == null ? 30 : interval,
+          duration == null ? 6 : duration, quiet == null || quiet, texts == null ? new JSONArray() : texts);
+      DhikrScheduler.schedule(c);
+      JSObject ret = new JSObject();
+      ret.put("allowed", DhikrReceiver.canOverlay(c));
+      call.resolve(ret);
+    } catch (Exception e) {
+      call.reject(String.valueOf(e.getMessage()));
+    }
+  }
+
+  /** Reports (and optionally opens the setting for) "display over other apps". */
+  @PluginMethod
+  public void dhikrPermission(PluginCall call) {
+    JSObject ret = new JSObject();
+    boolean allowed = true;
+    try {
+      Context c = getContext();
+      allowed = DhikrReceiver.canOverlay(c);
+      if (!allowed && call.getBoolean("open", false)) {
+        Intent i = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + c.getPackageName()));
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        c.startActivity(i);
+      }
+    } catch (Exception ignored) {
+    }
+    ret.put("allowed", allowed);
+    call.resolve(ret);
+  }
+
+  /** Shows one bubble right now, so the user can see how it looks. */
+  @PluginMethod
+  public void dhikrTest(PluginCall call) {
+    try {
+      Context c = getContext();
+      if (!DhikrReceiver.canOverlay(c)) {
+        JSObject r = new JSObject();
+        r.put("allowed", false);
+        call.resolve(r);
+        return;
+      }
+      String text = call.getString("text", "الله أكبر");
+      Integer sec = call.getInt("durationSec", 6);
+      DhikrOverlay.show(c.getApplicationContext(), text, (sec == null ? 6 : sec) * 1000, null);
+      JSObject r = new JSObject();
+      r.put("allowed", true);
+      call.resolve(r);
+    } catch (Exception e) {
+      call.reject(String.valueOf(e.getMessage()));
+    }
   }
 }
