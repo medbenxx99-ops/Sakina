@@ -361,7 +361,7 @@ if("Notification" in window){
 }
 function showView(v){
   document.querySelectorAll(".view").forEach(el=>{ el.hidden = el.id!=="view-"+v; });
-  const navKey = v==="tasbih" ? "home" : v;
+  const navKey = (v==="tasbih"||v==="wird") ? "home" : v;
   document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.view===navKey));
   window.scrollTo({top:0});
 }
@@ -372,7 +372,7 @@ function openAdhkarTab(tab){
   renderDhikr(); showView("adhkar");
 }
 $("quickAdhkar").addEventListener("click",()=>openAdhkarTab(new Date().getHours()<15?"morning":"evening"));
-$("quickWird").addEventListener("click",()=>toast("ورد القرآن اليومي — قريباً إن شاء الله"));
+$("quickWird").addEventListener("click",()=>{ if(window.openWird) window.openWird(); else toast("تعذر فتح الورد"); });
 $("quickTasbih").addEventListener("click",()=>showView("tasbih"));
 $("tasbihBack").addEventListener("click",()=>showView("home"));
 setDates();

@@ -28,6 +28,8 @@ jobs:
           mkdir www
           cp index.html style.css manifest.webmanifest *.js www/
           cp -r icons www/icons
+          cp -r fonts www/fonts
+          cp -r data www/data
           # service worker not needed inside the native app
           sed -i 's#"serviceWorker" in navigator#false#g' www/app.js
           # bake the build number so the app can detect newer releases

@@ -72,8 +72,7 @@
           <span class="q-ic">📿</span><b>المسبحة<br>الإلكترونية</b><span class="q-go">‹</span>
         </button>
         <button class="quick" id="quickWird" type="button">
-          <span class="q-ic">📖</span><b>ورد القرآن<br>اليومي</b><span class="q-go">‹</span>
-          <em class="soon">قريباً</em>
+          <span class="q-ic">📖</span><b>ورد القرآن<br>اليومي</b><small id="wirdHint" class="q-hint"></small><span class="q-go">‹</span>
         </button>
       </section>
     </div>
@@ -126,6 +125,35 @@
           <label class="t-vib">اهتزاز <span class="switch"><input id="tasbihVib" type="checkbox" checked><span></span></span></label>
         </div>
       </div>
+    </div>
+
+    <!-- ============ ورد القرآن ============ -->
+    <div id="view-wird" class="view" hidden>
+      <div class="page-head"><div><p class="eyebrow">مصحف رواية ورش عن نافع</p><h2>ورد القرآن اليومي</h2></div><button id="wirdBack" class="icon-btn" aria-label="رجوع">›</button></div>
+      <section class="wird-sum">
+        <div id="wirdTitle" class="wird-title">...</div>
+        <div id="wirdRange" class="wird-range"></div>
+        <div class="wird-meta"><span id="wirdDay"></span><span id="wirdKhatma"></span></div>
+        <div class="wird-bar"><i id="wirdBar"></i></div>
+      </section>
+      <div class="wird-tools">
+        <button id="wirdSmaller" class="t-chip" type="button" aria-label="تصغير الخط">أ−</button>
+        <button id="wirdBigger" class="t-chip" type="button" aria-label="تكبير الخط">أ+</button>
+        <button id="wirdPrev" class="t-chip" type="button">السابق</button>
+        <button id="wirdNext" class="t-chip" type="button">التالي</button>
+      </div>
+      <article id="wirdText" class="wird-text" lang="ar" dir="rtl"><div class="loading">جارٍ تحميل المصحف...</div></article>
+      <button id="wirdDone" class="primary-btn full" type="button">أتممت ورد اليوم ✓</button>
+      <details class="wird-opts card">
+        <summary>إعدادات الورد</summary>
+        <div class="setting-row"><div><b>مقدار الورد اليومي</b><small id="wirdOptHint"></small></div>
+          <select id="wirdSize" aria-label="مقدار الورد"></select></div>
+        <div class="setting-row"><div><b>ابدأ من الحزب</b><small>ينقلك إلى بداية الحزب المختار</small></div>
+          <select id="wirdStart" aria-label="الحزب"></select></div>
+        <div class="setting-row"><div><b>إعادة الورد</b><small>العودة إلى بداية المصحف وتصفير الختمات</small></div>
+          <button id="wirdReset" class="small-btn" type="button">إعادة</button></div>
+      </details>
+      <p class="wird-credit">النص والخط: مجمع الملك فهد لطباعة المصحف الشريف — رواية ورش عن نافع (المدني الأخير). البيانات عبر quran.ws.</p>
     </div>
 
     <!-- ============ الإعدادات ============ -->
@@ -223,6 +251,7 @@
   <script src="./adhkar-data.js" defer></script>
   <script src="./locations-data.js" defer></script>
   <script src="./app.js" defer></script>
+  <script src="./wird.js" defer></script>
   <script src="./update-check.js" defer></script>
   <script src="./native-alarm.js" defer></script>
   <script src="./floating-dhikr.js" defer></script>
