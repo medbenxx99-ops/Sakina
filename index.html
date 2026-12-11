@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#101827">
-  <script>try{var t=localStorage.getItem("sakina-theme");if(t==="light"){document.documentElement.setAttribute("data-theme","light");var m=document.querySelector('meta[name="theme-color"]');if(m)m.content="#f4efe3";}}catch(e){}</script>
+  <meta name="theme-color" content="#f8efdc">
+  <script>try{var t=localStorage.getItem("sakina-theme");if(t!=="dark"){document.documentElement.setAttribute("data-theme","light");var m=document.querySelector('meta[name="theme-color"]');if(m)m.content="#f8efdc";}}catch(e){}</script>
   <meta name="description" content="منبه الصلاة ومواقيت الصلاة وأذكار المسلم">
   <title>رجال الفجر | منبه الصلاة</title>
   <link rel="manifest" href="./manifest.webmanifest">
@@ -14,63 +14,123 @@
 </head>
 <body>
   <main class="app-shell">
-    <header class="topbar">
-      <div>
-        <p class="eyebrow">رفيق يومك إلى الصلاة</p>
-        <h1>رجال الفجر <span>✦</span></h1>
-      </div>
-      <div class="topbar-actions">
-        <button id="installBtn" class="ghost-btn" hidden>تثبيت التطبيق</button>
-        <button id="themeBtn" class="ghost-btn theme-btn" type="button" aria-label="تبديل الوضع الداكن/الفاتح">☀️</button>
-      </div>
-    </header>
-
     <div id="updateBar" class="update-bar" hidden>
       <span id="updateText">يتوفر تحديث جديد</span>
       <button id="updateBtn" class="small-btn">تحديث الآن</button>
     </div>
 
-    <nav class="main-tabs" role="tablist">
-      <button class="main-tab active" data-view="prayer">🕌 المواقيت والمنبّه</button>
-      <button class="main-tab" data-view="adhkar">📿 الأذكار</button>
-    </nav>
+    <!-- ============ الرئيسية ============ -->
+    <div id="view-home" class="view">
+      <header class="home-head">
+        <svg class="skyline" viewBox="0 0 400 190" aria-hidden="true" preserveAspectRatio="xMinYMax meet"><g fill="currentColor"><path d="M0 190V150q0-14 12-22 12-8 24 0 12 8 12 22v40zM60 190v-60q0-30 40-40 40 10 40 40v60zM100 90V60M96 60h8l-4-14z"/><path d="M150 190v-70h14v-60l5-30 5 30v60h14v70zM169 30V10"/><path d="M200 190v-50q0-40 50-50 50 10 50 50v50zM250 90V70M246 70h8l-4-12z"/><path d="M310 190v-90h12v-50l5-24 5 24v50h12v90zM327 26V8"/><path d="M356 190v-34q0-22 22-28 22 6 22 28v34z"/></g></svg>
+        <button id="themeBtn" class="theme-btn" type="button" aria-label="تبديل الوضع الداكن/الفاتح">☾</button>
+        <button id="installBtn" class="install-btn" hidden>تثبيت التطبيق</button>
+        <div class="brand">
+          <div class="brand-arch" aria-hidden="true"><svg viewBox="0 0 80 70"><path d="M8 70V40Q8 24 40 4Q72 24 72 40V70M20 70V42Q20 30 40 16Q60 30 60 42V70" fill="none" stroke="currentColor" stroke-width="2.4"/></svg></div>
+          <h1>رجال الفجر</h1>
+        </div>
+        <p class="tagline"><span>صباح النور، حيّ على الصلاة</span><i aria-hidden="true">❦</i></p>
+        <div class="date-chips">
+          <span class="date-chip" id="hijriDate">--</span>
+          <span class="date-chip" id="gregDate">--</span>
+        </div>
+      </header>
 
-    <div id="view-prayer">
-    <section class="hero card">
-      <div class="hero-top">
-        <span class="pill"><i class="live-dot"></i> مواقيت اليوم</span>
-        <span id="todayLabel" class="muted"></span>
-      </div>
-      <p class="muted hero-caption">الصلاة القادمة</p>
-      <h2 id="nextPrayerName">جارٍ تحميل المواقيت...</h2>
-      <div id="nextPrayerTime" class="next-time">--:--</div>
-      <p id="countdown" class="countdown">يتم حساب الوقت المتبقي</p>
-      <div class="hero-footer">
-        <span>📍 <b id="cityLabel">البليدة، الجزائر</b></span>
-        <span id="calculationLabel">طريقة الحساب: MWL</span>
-      </div>
-    </section>
+      <section class="next-card">
+        <div class="next-title"><svg viewBox="0 0 24 24"><path d="M12 3v2M7 20v-7q0-5 5-6 5 1 5 6v7M4 20V11M4 9V7M20 20V11M20 9V7M2 20h20M10 20v-4a2 2 0 0 1 4 0v4"/></svg><h2>الصلاة القادمة</h2></div>
+        <div class="next-body">
+          <div class="next-info">
+            <div id="nextPrayerName" class="next-name">...</div>
+            <div id="nextPrayerTime" class="next-time">--:--</div>
+            <div class="next-left">متبقي <b id="countdown">--:--:--</b></div>
+          </div>
+          <div class="ring" aria-hidden="true">
+            <svg viewBox="0 0 120 120"><circle class="ring-bg" cx="60" cy="60" r="52"/><circle id="ringFg" class="ring-fg" cx="60" cy="60" r="52"/></svg>
+            <svg class="ring-mosque" viewBox="0 0 80 70"><path fill="currentColor" d="M2 70V44h6v-8l3-6 3 6v8h6v26zM66 70V44h6v-8l3-6 3 6v8h6v26zM24 70V46q0-14 16-20 16 6 16 20v24zM40 26V16"/></svg>
+          </div>
+        </div>
+        <div class="prev-next">
+          <div class="pn"><span class="pn-ic">✓</span><div><small>الصلاة السابقة</small><b id="prevPrayerName">--</b></div></div>
+          <div class="pn-sep"></div>
+          <div class="pn"><span class="pn-ic cal">◷</span><div><small>والقادمة</small><b id="afterPrayerName">--</b></div></div>
+        </div>
+        <p id="cityLabel" class="city-line">البليدة، الجزائر</p>
+      </section>
 
-    <section class="section">
-      <div class="section-heading">
-        <div><p class="eyebrow">جدول اليوم</p><h2>مواقيت الصلاة</h2></div>
-        <button id="refreshBtn" class="icon-btn" aria-label="تحديث المواقيت">↻</button>
+      <div class="divider"><span>❖</span></div>
+
+      <section class="home-sec">
+        <div class="sec-head"><h2>مواقيت الصلاة</h2><span class="sec-ic"><svg viewBox="0 0 24 24"><path d="M12 3v2M7 20v-7q0-5 5-6 5 1 5 6v7M4 20V11M4 9V7M20 20V11M20 9V7M2 20h20M10 20v-4a2 2 0 0 1 4 0v4"/></svg></span></div>
+        <div id="homeTimes" class="time-chips"><div class="loading">جارٍ جلب مواقيت الصلاة...</div></div>
+      </section>
+
+      <section class="quick-grid">
+        <button class="quick" id="quickAdhkar" type="button">
+          <span class="q-ic">🤲</span><b>أذكار الصباح<br>والمساء</b><span class="q-go">‹</span>
+        </button>
+        <button class="quick" id="quickTasbih" type="button">
+          <span class="q-ic">📿</span><b>المسبحة<br>الإلكترونية</b><span class="q-go">‹</span>
+        </button>
+        <button class="quick" id="quickWird" type="button">
+          <span class="q-ic">📖</span><b>ورد القرآن<br>اليومي</b><span class="q-go">‹</span>
+          <em class="soon">قريباً</em>
+        </button>
+      </section>
+    </div>
+
+    <!-- ============ المواقيت ============ -->
+    <div id="view-times" class="view" hidden>
+      <div class="page-head"><div><p class="eyebrow">جدول اليوم</p><h2>مواقيت الصلاة</h2></div><button id="refreshBtn" class="icon-btn" aria-label="تحديث المواقيت">↻</button></div>
+      <div class="date-chips solo">
+        <span class="date-chip" id="hijriDate2">--</span>
+        <span class="date-chip" id="gregDate2">--</span>
       </div>
-      <div id="prayerList" class="prayer-list">
-        <div class="loading">جارٍ جلب مواقيت الصلاة...</div>
-      </div>
+      <p class="muted loc-line">📍 <b id="cityLabel2">البليدة، الجزائر</b> · <span id="calculationLabel">طريقة الحساب: MWL</span></p>
+      <div id="prayerList" class="prayer-list"><div class="loading">جارٍ جلب مواقيت الصلاة...</div></div>
       <p id="statusMessage" class="status" role="status"></p>
-    </section>
+    </div>
 
+    <!-- ============ الأذكار ============ -->
+    <div id="view-adhkar" class="view" hidden>
     <section class="section">
-      <div class="section-heading"><div><p class="eyebrow">تأكد من دقة المواقيت</p><h2>مقارنة بالرزنامة الجزائرية</h2></div></div>
-      <div class="card">
-        <p class="muted">تقارن مواقيت اليوم في موقعك بين طريقة MWL وطريقة وزارة الشؤون الدينية الجزائرية.</p>
-        <button id="compareBtn" class="primary-btn full">قارن مواقيت اليوم</button>
-        <div id="compareBox" hidden></div>
+      <div class="section-heading"><div><p class="eyebrow">زاد القلب</p><h2>الأذكار</h2></div></div>
+      <div class="tabs" role="tablist">
+        <button class="tab active" data-tab="morning">أذكار الصباح</button>
+        <button class="tab" data-tab="evening">أذكار المساء</button>
+        <button class="tab" data-tab="wake">أذكار الاستيقاظ</button>
+        <button class="tab" data-tab="afterprayer">بعد الصلاة</button>
+        <button class="tab" data-tab="sleep">أذكار النوم</button>
+        <button class="tab" data-tab="daily">أذكار يومية</button>
+        <button class="tab" data-tab="dua">أدعية</button>
       </div>
+      <div class="dhikr-summary"><span id="dhikrSummary"></span><button id="dhikrReset" class="dhikr-reset" type="button">إعادة</button></div>
+      <p class="dhikr-hint">المس أي جزء من الذكر لتُحتسب قراءة</p>
+      <div id="dhikrList" class="dhikr-list"></div>
     </section>
+    </div>
 
+    <!-- ============ المسبحة ============ -->
+    <div id="view-tasbih" class="view" hidden>
+      <div class="page-head"><div><p class="eyebrow">اذكر الله كثيراً</p><h2>المسبحة الإلكترونية</h2></div><button id="tasbihBack" class="icon-btn" aria-label="رجوع">›</button></div>
+      <div class="tasbih-card">
+        <div class="tasbih-phrases" id="tasbihPhrases"></div>
+        <button id="tasbihTap" class="tasbih-tap" type="button" aria-label="سبّح">
+          <svg class="t-ring" viewBox="0 0 200 200"><circle class="ring-bg" cx="100" cy="100" r="90"/><circle id="tasbihRing" class="ring-fg" cx="100" cy="100" r="90"/></svg>
+          <span id="tasbihCount" class="t-count">0</span>
+          <span id="tasbihTarget" class="t-target">من 33</span>
+        </button>
+        <div class="tasbih-targets" id="tasbihTargets"></div>
+        <div class="tasbih-stats"><div><b id="tasbihRounds">0</b><small>دورات مكتملة</small></div><div><b id="tasbihToday">0</b><small>تسبيحات اليوم</small></div></div>
+        <div class="tasbih-actions">
+          <button id="tasbihReset" class="small-btn" type="button">تصفير العدّاد</button>
+          <label class="t-vib">اهتزاز <span class="switch"><input id="tasbihVib" type="checkbox" checked><span></span></span></label>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ الإعدادات ============ -->
+    <div id="view-settings" class="view" hidden>
+      <div class="page-head"><div><p class="eyebrow">خصّص تجربتك</p><h2>الإعدادات</h2></div></div>
     <section class="section">
       <div class="section-heading"><div><p class="eyebrow">استيقظ للصلاة</p><h2>إعدادات المنبّه</h2></div></div>
       <div class="card settings-card">
@@ -112,28 +172,29 @@
       <div class="notice">مهم: تنبيهات PWA في المتصفح ليست منبّهاً مضموناً عند إغلاق التطبيق أو إيقاف المتصفح. للحصول على إيقاظ موثوق في الخلفية نحتاج لاحقاً إلى تطبيق Android أصلي أو خدمة إشعارات مجدولة من خادم.</div>
     </section>
 
-    </div>
 
-    <div id="view-adhkar" hidden>
     <section class="section">
-      <div class="section-heading"><div><p class="eyebrow">زاد القلب</p><h2>الأذكار</h2></div></div>
-      <div class="tabs" role="tablist">
-        <button class="tab active" data-tab="morning">أذكار الصباح</button>
-        <button class="tab" data-tab="evening">أذكار المساء</button>
-        <button class="tab" data-tab="wake">أذكار الاستيقاظ</button>
-        <button class="tab" data-tab="afterprayer">بعد الصلاة</button>
-        <button class="tab" data-tab="sleep">أذكار النوم</button>
-        <button class="tab" data-tab="daily">أذكار يومية</button>
-        <button class="tab" data-tab="dua">أدعية</button>
+      <div class="section-heading"><div><p class="eyebrow">تأكد من دقة المواقيت</p><h2>مقارنة بالرزنامة الجزائرية</h2></div></div>
+      <div class="card">
+        <p class="muted">تقارن مواقيت اليوم في موقعك بين طريقة MWL وطريقة وزارة الشؤون الدينية الجزائرية.</p>
+        <button id="compareBtn" class="primary-btn full">قارن مواقيت اليوم</button>
+        <div id="compareBox" hidden></div>
       </div>
-      <div class="dhikr-summary"><span id="dhikrSummary"></span><button id="dhikrReset" class="dhikr-reset" type="button">إعادة</button></div>
-      <p class="dhikr-hint">المس أي جزء من الذكر لتُحتسب قراءة</p>
-      <div id="dhikrList" class="dhikr-list"></div>
     </section>
+
     </div>
 
     <footer>رجال الفجر · تقبّل الله طاعتكم</footer>
   </main>
+
+  <nav class="bottom-nav" role="tablist">
+    <button class="nav-item" data-view="settings" type="button"><span class="nav-ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.5M12 18.7v2.5M2.8 12h2.5M18.7 12h2.5M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M5.5 18.5l1.8-1.8M16.7 7.3l1.8-1.8"/></svg></span><span>الإعدادات</span></button>
+    <button class="nav-item" data-view="adhkar" type="button"><span class="nav-ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="4.5" r="1.8"/><circle cx="17.5" cy="7" r="1.8"/><circle cx="19.5" cy="12.5" r="1.8"/><circle cx="17.5" cy="18" r="1.8"/><circle cx="6.5" cy="7" r="1.8"/><circle cx="4.5" cy="12.5" r="1.8"/><circle cx="6.5" cy="18" r="1.8"/><path d="M12 15v5M10.5 20h3"/></svg></span><span>الأذكار</span></button>
+    <button class="nav-item" data-view="times" type="button"><span class="nav-ic"><svg viewBox="0 0 24 24"><path d="M12 3v2M7 20v-7q0-5 5-6 5 1 5 6v7M4 20V11M4 9V7M20 20V11M20 9V7M2 20h20M10 20v-4a2 2 0 0 1 4 0v4"/></svg></span><span>المواقيت</span></button>
+    <button class="nav-item active" data-view="home" type="button"><span class="nav-ic"><svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5M5.5 10v10h13V10M10 20v-6h4v6"/></svg></span><span>الرئيسية</span></button>
+  </nav>
+
+  <div id="toast" class="toast" hidden></div>
 
   <div id="onboarding" class="onboarding" hidden>
     <div class="ob-card">
