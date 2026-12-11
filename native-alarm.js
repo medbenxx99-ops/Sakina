@@ -1,4 +1,4 @@
-/* Sakina - Fajr alarm (Android via Capacitor). Does nothing in the browser/PWA.
+/* Rijal Al-Fajr - Fajr alarm (Android via Capacitor). Does nothing in the browser/PWA.
    Scheduling is done by the native SakinaAlarm plugin (AlarmManager + full-screen alarm). */
 (function () {
   var C = window.Capacitor;

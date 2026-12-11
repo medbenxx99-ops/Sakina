@@ -64,16 +64,16 @@ jobs:
         run: ./gradlew assembleDebug
 
       - name: Rename APK
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk Sakina.apk
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk RijalAlFajr.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Sakina-APK
-          path: Sakina.apk
+          name: RijalAlFajr-APK
+          path: RijalAlFajr.apk
 
       - name: Publish release (direct download link)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest Sakina.apk --title "Sakina APK (latest)" --notes "build: ${{ github.run_number }}"
+          gh release create latest RijalAlFajr.apk --title "Rijal Al-Fajr APK (latest)" --notes "build: ${{ github.run_number }}"

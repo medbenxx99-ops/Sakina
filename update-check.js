@@ -1,4 +1,4 @@
-/* Sakina - in-app update check (Android APK only).
+/* Rijal Al-Fajr - in-app update check (Android APK only).
    The build bakes window.SAKINA_VERSION (GitHub run number); the latest GitHub release body holds "build: N". */
 (function () {
   var V = Number(window.SAKINA_VERSION || 0);
