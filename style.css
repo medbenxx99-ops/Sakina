@@ -165,3 +165,7 @@ svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-l
 .wird-done small{display:block;font-size:13px;font-weight:600;color:var(--muted);line-height:1.8}
 .wird-opts{margin-top:14px;padding:4px 16px}.wird-opts summary{cursor:pointer;font-weight:700;padding:12px 0;color:var(--gold2)}
 .wird-credit{font-size:10px;color:var(--muted);text-align:center;line-height:1.8;margin:14px 8px 0}
+.theme-btn,.install-btn{z-index:5}
+.brand,.tagline,.date-chips{pointer-events:none}
+.theme-btn{-webkit-tap-highlight-color:transparent}
+.theme-btn:active{transform:scale(.94)}
