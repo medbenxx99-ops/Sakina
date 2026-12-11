@@ -1,7 +1,10 @@
 package com.sakina.prayeralarm;
 
 import android.content.Context;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.PixelFormat;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -10,15 +13,86 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.View;
 import android.view.WindowManager;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 
-/** A small bubble drawn over other apps. It ignores touches, so it never blocks what you are doing. */
+/**
+ * A small night-style bubble drawn over other apps: navy pill, gold border, crescent and star.
+ * It ignores touches, so it never blocks what you are doing.
+ */
 final class DhikrOverlay {
+  private static final int NAVY = Color.parseColor("#17253A");
+  private static final int GOLD = Color.parseColor("#D8B66A");
+  private static final int GOLD_LIGHT = Color.parseColor("#F0D99A");
+
   private DhikrOverlay() {}
 
-  private static int dp(Context c, int v) {
+  private static int dp(Context c, float v) {
     return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, c.getResources().getDisplayMetrics()));
+  }
+
+  /** Crescent moon with a small star, drawn with Canvas (no fonts or image files needed). */
+  private static final class MoonView extends View {
+    private final Paint gold = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint navy = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Path star = new Path();
+
+    MoonView(Context c) {
+      super(c);
+      gold.setColor(GOLD_LIGHT);
+      gold.setStyle(Paint.Style.FILL);
+      navy.setColor(NAVY);
+      navy.setStyle(Paint.Style.FILL);
+    }
+
+    @Override
+    protected void onDraw(Canvas cv) {
+      float w = getWidth(), h = getHeight();
+      float r = Math.min(w, h) * 0.42f;
+      float cx = w * 0.46f, cy = h * 0.52f;
+      cv.drawCircle(cx, cy, r, gold);
+      cv.drawCircle(cx + r * 0.42f, cy - r * 0.18f, r * 0.82f, navy);
+      float sx = w * 0.80f, sy = h * 0.28f, s = Math.min(w, h) * 0.17f;
+      star.reset();
+      star.moveTo(sx, sy - s);
+      star.quadTo(sx, sy, sx + s, sy);
+      star.quadTo(sx, sy, sx, sy + s);
+      star.quadTo(sx, sy, sx - s, sy);
+      star.quadTo(sx, sy, sx, sy - s);
+      star.close();
+      cv.drawPath(star, gold);
+    }
+  }
+
+  private static View build(Context c, String text) {
+    LinearLayout box = new LinearLayout(c);
+    box.setOrientation(LinearLayout.HORIZONTAL);
+    box.setGravity(Gravity.CENTER_VERTICAL);
+    box.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+    box.setPadding(dp(c, 14), dp(c, 8), dp(c, 18), dp(c, 8));
+
+    GradientDrawable bg = new GradientDrawable();
+    bg.setColor(NAVY);
+    bg.setCornerRadius(dp(c, 30));
+    bg.setStroke(Math.max(2, dp(c, 1.5f)), GOLD);
+    box.setBackground(bg);
+
+    MoonView moon = new MoonView(c);
+    LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(dp(c, 24), dp(c, 24));
+    ip.setMarginEnd(dp(c, 10));
+    box.addView(moon, ip);
+
+    TextView tv = new TextView(c);
+    tv.setText(text);
+    tv.setTextColor(GOLD_LIGHT);
+    tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19);
+    tv.setTypeface(Typeface.DEFAULT_BOLD);
+    tv.setMaxWidth(dp(c, 260));
+    box.addView(tv, new LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+    return box;
   }
 
   /** Shows the bubble for durationMs, then calls done (always called, once). */
@@ -28,22 +102,10 @@ final class DhikrOverlay {
       @Override
       public void run() {
         final WindowManager wm = (WindowManager) c.getSystemService(Context.WINDOW_SERVICE);
-        final TextView tv = new TextView(c);
+        final View bubble;
         try {
-          tv.setText(text);
-          tv.setTextColor(Color.parseColor("#1B1B19"));
-          tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
-          tv.setTypeface(Typeface.DEFAULT_BOLD);
-          tv.setGravity(Gravity.CENTER);
-          tv.setMaxWidth(dp(c, 300));
-          tv.setPadding(dp(c, 18), dp(c, 10), dp(c, 18), dp(c, 10));
-          GradientDrawable bg = new GradientDrawable();
-          bg.setColor(Color.parseColor("#FFF8E6"));
-          bg.setCornerRadius(dp(c, 22));
-          bg.setStroke(dp(c, 3), Color.parseColor("#D8B66A"));
-          tv.setBackground(bg);
-          tv.setAlpha(0f);
-
+          bubble = build(c, text);
+          bubble.setAlpha(0f);
           int type = Build.VERSION.SDK_INT >= 26
               ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
               : WindowManager.LayoutParams.TYPE_PHONE;
@@ -58,8 +120,8 @@ final class DhikrOverlay {
           lp.gravity = Gravity.TOP | Gravity.END;
           lp.x = dp(c, 14);
           lp.y = dp(c, 96);
-          wm.addView(tv, lp);
-          tv.animate().alpha(1f).setDuration(250).start();
+          wm.addView(bubble, lp);
+          bubble.animate().alpha(1f).setDuration(250).start();
         } catch (Exception e) {
           if (done != null) done.run();
           return;
@@ -68,14 +130,14 @@ final class DhikrOverlay {
           @Override
           public void run() {
             try {
-              tv.animate().alpha(0f).setDuration(250).start();
+              bubble.animate().alpha(0f).setDuration(250).start();
             } catch (Exception ignored) {
             }
             h.postDelayed(new Runnable() {
               @Override
               public void run() {
                 try {
-                  wm.removeView(tv);
+                  wm.removeView(bubble);
                 } catch (Exception ignored) {
                 }
                 if (done != null) done.run();
