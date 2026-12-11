@@ -20,7 +20,7 @@ import android.widget.TextView;
 
 /**
  * A small night-style bubble drawn over other apps: navy pill, gold border, crescent and star.
- * It ignores touches, so it never blocks what you are doing.
+ * Tap or swipe it to dismiss. Only the bubble itself takes touches; the rest of the screen is untouched.
  */
 final class DhikrOverlay {
   private static final int NAVY = Color.parseColor("#17253A");
@@ -95,17 +95,32 @@ final class DhikrOverlay {
     return box;
   }
 
-  /** Shows the bubble for durationMs, then calls done (always called, once). */
+  /**
+   * Shows the bubble for durationMs, then calls done (always called, once).
+   * Touching or dragging the bubble dismisses it at once (it slides away and fades).
+   */
   static void show(final Context c, final String text, final int durationMs, final Runnable done) {
     final Handler h = new Handler(Looper.getMainLooper());
     h.post(new Runnable() {
       @Override
       public void run() {
         final WindowManager wm = (WindowManager) c.getSystemService(Context.WINDOW_SERVICE);
-        final View bubble;
+        View made = null;
+        final boolean[] finished = {false};
+        final Runnable[] autoHide = {null};
+
+        final Runnable finish = new Runnable() {
+          @Override
+          public void run() {
+            if (finished[0]) return;
+            finished[0] = true;
+            if (autoHide[0] != null) h.removeCallbacks(autoHide[0]);
+          }
+        };
+
         try {
-          bubble = build(c, text);
-          bubble.setAlpha(0f);
+          made = build(c, text);
+          made.setAlpha(0f);
           int type = Build.VERSION.SDK_INT >= 26
               ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
               : WindowManager.LayoutParams.TYPE_PHONE;
@@ -114,37 +129,77 @@ final class DhikrOverlay {
               WindowManager.LayoutParams.WRAP_CONTENT,
               type,
               WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                  | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
                   | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
               PixelFormat.TRANSLUCENT);
           lp.gravity = Gravity.TOP | Gravity.END;
           lp.x = dp(c, 14);
           lp.y = dp(c, 96);
-          wm.addView(bubble, lp);
-          bubble.animate().alpha(1f).setDuration(250).start();
+          wm.addView(made, lp);
+          made.animate().alpha(1f).setDuration(250).start();
         } catch (Exception e) {
           if (done != null) done.run();
           return;
         }
-        h.postDelayed(new Runnable() {
+        final View bubble = made;
+
+        final Runnable remove = new Runnable() {
           @Override
           public void run() {
             try {
-              bubble.animate().alpha(0f).setDuration(250).start();
+              wm.removeView(bubble);
             } catch (Exception ignored) {
             }
-            h.postDelayed(new Runnable() {
-              @Override
-              public void run() {
-                try {
-                  wm.removeView(bubble);
-                } catch (Exception ignored) {
-                }
-                if (done != null) done.run();
-              }
-            }, 280);
+            if (done != null) done.run();
           }
-        }, Math.max(2000, durationMs));
+        };
+
+        /** Fades out (and slides by dx) then removes the window. Safe to call more than once. */
+        final float[] slideTo = {0f};
+        final Runnable dismiss = new Runnable() {
+          @Override
+          public void run() {
+            if (finished[0]) return;
+            finish.run();
+            try {
+              bubble.animate().alpha(0f).translationX(slideTo[0]).setDuration(200).start();
+            } catch (Exception ignored) {
+            }
+            h.postDelayed(remove, 230);
+          }
+        };
+        autoHide[0] = dismiss;
+        h.postDelayed(dismiss, Math.max(2000, durationMs));
+
+        final float slop = dp(c, 8);
+        bubble.setOnTouchListener(new View.OnTouchListener() {
+          private float downX;
+
+          @Override
+          public boolean onTouch(View v, android.view.MotionEvent e) {
+            switch (e.getActionMasked()) {
+              case android.view.MotionEvent.ACTION_DOWN:
+                downX = e.getRawX();
+                return true;
+              case android.view.MotionEvent.ACTION_MOVE: {
+                float dx = e.getRawX() - downX;
+                v.setTranslationX(dx);
+                if (Math.abs(dx) > slop) {
+                  slideTo[0] = dx > 0 ? dp(c, 160) : -dp(c, 160);
+                  dismiss.run();
+                }
+                return true;
+              }
+              case android.view.MotionEvent.ACTION_UP:
+                slideTo[0] = v.getTranslationX() >= 0 ? dp(c, 160) : -dp(c, 160);
+                dismiss.run();
+                return true;
+              case android.view.MotionEvent.ACTION_CANCEL:
+                return true;
+              default:
+                return false;
+            }
+          }
+        });
       }
     });
   }

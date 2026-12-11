@@ -56,6 +56,29 @@ jobs:
           mkdir -p ~/.android
           cp native/debug.keystore ~/.android/debug.keystore
 
+      - name: Force the fixed signing key in Gradle
+        run: |
+          cp native/debug.keystore android/app/sakina-debug.keystore
+          python3 - <<'PY'
+          import re
+          p = "android/app/build.gradle"
+          s = open(p, encoding="utf-8").read()
+          block = """android {
+              signingConfigs {
+                  debug {
+                      storeFile file('sakina-debug.keystore')
+                      storePassword 'android'
+                      keyAlias 'androiddebugkey'
+                      keyPassword 'android'
+                  }
+              }
+          """
+          s, n = re.subn(r"^android\s*\{\n", block, s, count=1, flags=re.M)
+          assert n == 1, "android block not found in build.gradle"
+          open(p, "w", encoding="utf-8").write(s)
+          PY
+          sed -n 1,25p android/app/build.gradle
+
       - name: Sync
         run: npx cap sync android
 
@@ -65,6 +88,14 @@ jobs:
 
       - name: Rename APK
         run: cp android/app/build/outputs/apk/debug/app-debug.apk RijalAlFajr.apk
+
+      - name: Verify the APK is signed with the fixed key
+        run: |
+          EXPECTED="AC:55:91:3F:8D:5F:0F:C6:93:D5:3C:82:45:90:99:B3:2B:E3:DE:9A:2A:C6:BF:3D:24:86:41:25:82:07:D9:DA"
+          GOT=$(keytool -printcert -jarfile RijalAlFajr.apk | grep -m1 "SHA256:" | sed 's/.*SHA256: *//')
+          echo "expected: $EXPECTED"
+          echo "got:      $GOT"
+          test "$GOT" = "$EXPECTED" || { echo "::error::APK is not signed with the fixed key"; exit 1; }
 
       - uses: actions/upload-artifact@v4
         with:
