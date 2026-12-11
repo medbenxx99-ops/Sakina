@@ -323,3 +323,21 @@ document.querySelectorAll(".main-tab").forEach(btn=>btn.addEventListener("click"
   window.scrollTo({top:0});
 }));
 loadPrayerTimes();
+
+
+/* ===== الوضع الداكن / الفاتح ===== */
+function applyTheme(t){
+  if(t==="light") document.documentElement.setAttribute("data-theme","light");
+  else document.documentElement.removeAttribute("data-theme");
+  const m=document.querySelector('meta[name="theme-color"]'); if(m) m.content=t==="light"?"#f4efe3":"#101827";
+  const b=$("themeBtn"); if(b){ b.textContent=t==="light"?"🌙":"☀️"; b.title=t==="light"?"الوضع الداكن":"الوضع الفاتح"; }
+}
+(function(){
+  let t="dark"; try{ t=localStorage.getItem("sakina-theme")==="light"?"light":"dark"; }catch{}
+  applyTheme(t);
+  $("themeBtn").addEventListener("click",()=>{
+    t=t==="light"?"dark":"light";
+    try{ localStorage.setItem("sakina-theme",t); }catch{}
+    applyTheme(t);
+  });
+})();

@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#101827">
+  <script>try{var t=localStorage.getItem("sakina-theme");if(t==="light"){document.documentElement.setAttribute("data-theme","light");var m=document.querySelector('meta[name="theme-color"]');if(m)m.content="#f4efe3";}}catch(e){}</script>
   <meta name="description" content="منبه الصلاة ومواقيت الصلاة وأذكار المسلم">
   <title>رجال الفجر | منبه الصلاة</title>
   <link rel="manifest" href="./manifest.webmanifest">
@@ -18,7 +19,10 @@
         <p class="eyebrow">رفيق يومك إلى الصلاة</p>
         <h1>رجال الفجر <span>✦</span></h1>
       </div>
-      <button id="installBtn" class="ghost-btn" hidden>تثبيت التطبيق</button>
+      <div class="topbar-actions">
+        <button id="installBtn" class="ghost-btn" hidden>تثبيت التطبيق</button>
+        <button id="themeBtn" class="ghost-btn theme-btn" type="button" aria-label="تبديل الوضع الداكن/الفاتح">☀️</button>
+      </div>
     </header>
 
     <div id="updateBar" class="update-bar" hidden>
