@@ -154,6 +154,7 @@ svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-l
 .wird-meta{display:flex;justify-content:space-between;font-size:12px;font-weight:700;margin-top:10px}
 .wird-bar{height:7px;border-radius:6px;background:rgba(184,137,43,.18);margin-top:8px;overflow:hidden}
 .wird-bar i{display:block;height:100%;background:var(--gold);border-radius:6px;transition:width .4s}
+.wird-ed{display:flex;gap:8px;justify-content:center;margin:0 0 12px}.wird-ed .t-chip{flex:1;max-width:190px}
 .wird-tools{display:flex;gap:8px;justify-content:center;margin:12px 0}
 .wird-tools .t-chip:disabled{opacity:.4}
 .wird-text{font-family:"KFGQPCWarsh","Amiri Quran",serif;font-size:26px;line-height:2.4;text-align:justify;text-align-last:center;padding:18px 14px;border-radius:22px;background:var(--panel);border:1px solid var(--line);box-shadow:0 6px 18px var(--cardshadow);color:var(--text);word-spacing:2px}

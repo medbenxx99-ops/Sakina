@@ -129,7 +129,11 @@
 
     <!-- ============ ورد القرآن ============ -->
     <div id="view-wird" class="view" hidden>
-      <div class="page-head"><div><p class="eyebrow">مصحف رواية حفص </p><h2>ورد القرآن اليومي</h2></div><button id="wirdBack" class="icon-btn" aria-label="رجوع">›</button></div>
+      <div class="page-head"><div><p class="eyebrow" id="wirdEyebrow">مصحف رواية حفص</p><h2>ورد القرآن اليومي</h2></div><button id="wirdBack" class="icon-btn" aria-label="رجوع">›</button></div>
+      <div id="wirdEd" class="wird-ed" role="group" aria-label="الرواية">
+        <button class="t-chip" type="button" data-ed="hafs">حفص عن عاصم</button>
+        <button class="t-chip" type="button" data-ed="warsh">ورش عن نافع</button>
+      </div>
       <section class="wird-sum">
         <div id="wirdTitle" class="wird-title">...</div>
         <div id="wirdRange" class="wird-range"></div>
@@ -153,7 +157,7 @@
         <div class="setting-row"><div><b>إعادة الورد</b><small>العودة إلى بداية المصحف وتصفير الختمات</small></div>
           <button id="wirdReset" class="small-btn" type="button">إعادة</button></div>
       </details>
-      <p class="wird-credit">النص والخط: مجمع الملك فهد لطباعة المصحف الشريف — رواية حفص. البيانات عبر quran.ws.</p>
+      <p class="wird-credit" id="wirdCredit">النص والخط: مجمع الملك فهد لطباعة المصحف الشريف. البيانات عبر quran.ws.</p>
     </div>
 
     <!-- ============ الإعدادات ============ -->
