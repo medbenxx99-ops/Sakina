@@ -241,16 +241,60 @@ $("obStart").addEventListener("click",()=>{
 if(!settings.onboarded) openOnboarding(true);
 setInterval(()=>{updateNextPrayer();},1000);
 
-function renderDhikr(){
-  $("dhikrList").innerHTML=adhkar[activeTab].map((item,i)=>`<article class="dhikr-card">
-    <p class="dhikr-text">${item[0]}</p>
-    <div class="dhikr-bottom"><span>${item[1]}</span><button class="dhikr-count" data-count="${i}" data-left="${item[2]}">اضغط للتسبيح · ${item[2]}</button></div>
-  </article>`).join("");
-  document.querySelectorAll(".dhikr-count").forEach(btn=>btn.addEventListener("click",()=>{
-    let left=Number(btn.dataset.left)-1; btn.dataset.left=left;
-    btn.textContent=left>0?`باقي ${left}`:"اكتمل ✓"; btn.disabled=left===0;
-  }));
+function todayKey(){const d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate();}
+function loadProgress(){
+  try{const j=JSON.parse(localStorage.getItem("sakina-adhkar-progress")||"{}");
+    if(j.day===todayKey()&&j.data) return j;}catch{}
+  return {day:todayKey(),data:{}};
 }
+let dhikrProgress=loadProgress();
+function saveProgress(){ try{localStorage.setItem("sakina-adhkar-progress",JSON.stringify(dhikrProgress));}catch{} }
+function doneCount(tab,i){ return (dhikrProgress.data[tab]&&dhikrProgress.data[tab][i])||0; }
+function updateDhikrCard(card,item,i){
+  const total=item[2], done=Math.min(doneCount(activeTab,i),total), left=total-done;
+  const complete=left===0;
+  card.classList.toggle("done",complete);
+  card.classList.toggle("progress",!complete&&done>0);
+  card.style.setProperty("--p",(done/total*100)+"%");
+  card.setAttribute("aria-pressed",complete?"true":"false");
+  const badge=card.querySelector(".dhikr-count");
+  badge.textContent=complete?"✓ اكتمل":(total>1?`باقي ${left} من ${total}`:"المس للقراءة");
+}
+function updateDhikrSummary(){
+  const list=adhkar[activeTab];
+  const n=list.filter((it,i)=>doneCount(activeTab,i)>=it[2]).length;
+  $("dhikrSummary").textContent=n===list.length?`✓ اكتملت جميع الأذكار (${n}/${list.length})`:`المكتمل: ${n} من ${list.length}`;
+  $("dhikrSummary").classList.toggle("all-done",n===list.length);
+}
+function renderDhikr(){
+  dhikrProgress=loadProgress();
+  const list=adhkar[activeTab];
+  $("dhikrList").innerHTML=list.map((item,i)=>`<article class="dhikr-card" role="button" tabindex="0" data-i="${i}">
+    <p class="dhikr-text">${item[0]}</p>
+    <div class="dhikr-bottom"><span>${item[1]}</span><span class="dhikr-count"></span></div>
+  </article>`).join("");
+  const cards=document.querySelectorAll(".dhikr-card");
+  cards.forEach(card=>{
+    const i=Number(card.dataset.i), item=list[i];
+    updateDhikrCard(card,item,i);
+    const tap=()=>{
+      if(doneCount(activeTab,i)>=item[2]) return;
+      dhikrProgress.data[activeTab]=dhikrProgress.data[activeTab]||{};
+      dhikrProgress.data[activeTab][i]=doneCount(activeTab,i)+1;
+      saveProgress();
+      card.classList.remove("tap"); void card.offsetWidth; card.classList.add("tap");
+      updateDhikrCard(card,item,i); updateDhikrSummary();
+      try{ navigator.vibrate&&navigator.vibrate(doneCount(activeTab,i)>=item[2]?[30,40,30]:12); }catch{}
+    };
+    card.addEventListener("click",tap);
+    card.addEventListener("keydown",e=>{ if(e.key==="Enter"||e.key===" "){e.preventDefault();tap();} });
+  });
+  updateDhikrSummary();
+}
+$("dhikrReset").addEventListener("click",()=>{
+  if(!confirm("إعادة عدّ هذه المجموعة من الأذكار؟")) return;
+  delete dhikrProgress.data[activeTab]; saveProgress(); renderDhikr();
+});
 document.querySelectorAll(".tab").forEach(btn=>btn.addEventListener("click",()=>{
   document.querySelectorAll(".tab").forEach(b=>b.classList.remove("active"));
   btn.classList.add("active"); activeTab=btn.dataset.tab; renderDhikr();
