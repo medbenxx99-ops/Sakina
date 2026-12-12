@@ -24,14 +24,18 @@
     return s;
   }
 
+  // الأذانات المتاحة: القيمة = اسم ملف الصوت في native/res/raw
+  var SOUNDS = [['adhan', 'الأذان الافتراضي'], ['adhan_blidi', 'أذان البليدي'], ['adhan_fajr', 'أذان الفجر'], ['adhan_zaylai', 'أذان عبدالله الزيلعي']];
+  function validSound(v) { return SOUNDS.some(function (s) { return s[0] === v; }); }
   // إعدادات المنبه الأصلي: بعد كم دقيقة التنبيه الأخير، ومستوى الصوت
   function getNative() {
-    var n = { gap: 10, volume: 'high', adhanVol: 'mid', adhanScreen: true, adhan: { Fajr: false, Dhuhr: true, Asr: true, Maghrib: true, Isha: true } };
+    var n = { gap: 10, volume: 'high', adhanVol: 'mid', adhanSound: 'adhan', adhanScreen: true, adhan: { Fajr: false, Dhuhr: true, Asr: true, Maghrib: true, Isha: true } };
     try {
       var j = JSON.parse(localStorage.getItem('sakina-native2') || '{}');
       if (j.gap === 5 || j.gap === 10) n.gap = j.gap;
       if (LEVELS[j.volume]) n.volume = j.volume;
       if (LEVELS[j.adhanVol]) n.adhanVol = j.adhanVol;
+      if (validSound(j.adhanSound)) n.adhanSound = j.adhanSound;
       if (typeof j.adhanScreen === 'boolean') n.adhanScreen = j.adhanScreen;
       if (j.adhan) for (var k in n.adhan) if (typeof j.adhan[k] === 'boolean') n.adhan[k] = j.adhan[k];
     } catch (e) {}
@@ -71,7 +75,7 @@
     var anyAdhan = PRAYERS.some(function (p) { return nat.adhan[p[0]]; });
     var work;
     if (!s.fajrEnabled && !anyAdhan) {
-      work = P.schedule({ alarms: [], volume: nat.volume, adhanVolume: nat.adhanVol, adhanScreen: nat.adhanScreen });
+      work = P.schedule({ alarms: [], volume: nat.volume, adhanVolume: nat.adhanVol, adhanSound: nat.adhanSound, adhanScreen: nat.adhanScreen });
     } else {
       work = Promise.all([
         getMonth(s, now.getFullYear(), now.getMonth() + 1),
@@ -109,7 +113,7 @@
             }
           });
         });
-        return P.schedule({ alarms: alarms, volume: nat.volume, adhanVolume: nat.adhanVol, adhanScreen: nat.adhanScreen });
+        return P.schedule({ alarms: alarms, volume: nat.volume, adhanVolume: nat.adhanVol, adhanSound: nat.adhanSound, adhanScreen: nat.adhanScreen });
       });
     }
     work.catch(function (e) { console.warn('Sakina alarm error', e); }).then(function () {
@@ -191,6 +195,10 @@
         var n = getNative(); n.adhan[p[0]] = input.checked; saveNative(n); schedule();
       });
     });
+    addRow(card, 'صوت الأذان', 'اختر الأذان ثم اضغط «تجربة الأذان» لسماعه',
+      makeSelect('adhanSound', SOUNDS, nat.adhanSound, function (v) {
+        var n = getNative(); n.adhanSound = v; saveNative(n); schedule();
+      }));
     addRow(card, 'مستوى صوت الأذان', 'يعمل على قناة صوت المنبه في هاتفك',
       makeSelect('adhanVolume', [['low', LEVELS.low], ['mid', LEVELS.mid], ['high', LEVELS.high]], nat.adhanVol, function (v) {
         var n = getNative(); n.adhanVol = v; saveNative(n); schedule();
@@ -210,7 +218,7 @@
     ta.className = 'primary-btn full';
     ta.textContent = 'تجربة الأذان';
     ta.addEventListener('click', function () {
-      P.test({ kind: 'adhan', seconds: 3, label: 'الظهر', adhanVolume: getNative().adhanVol, adhanScreen: getNative().adhanScreen }).then(function () {
+      P.test({ kind: 'adhan', seconds: 3, label: 'الظهر', adhanVolume: getNative().adhanVol, adhanSound: getNative().adhanSound, adhanScreen: getNative().adhanScreen }).then(function () {
         ta.textContent = 'سيبدأ الأذان بعد ثوانٍ...';
         setTimeout(function () { ta.textContent = 'تجربة الأذان'; }, 8000);
       }).catch(function (e) { ta.textContent = 'تعذرت التجربة'; console.warn(e); });

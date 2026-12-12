@@ -38,6 +38,16 @@ final class AlarmScheduler {
     return prefs(c).getString("adhanVolume", "mid");
   }
 
+  /** Name of the adhan file in res/raw (letters, digits, underscore only). */
+  static void saveAdhanSound(Context c, String v) {
+    String s = (v != null && v.matches("[a-z0-9_]{1,40}")) ? v : "adhan";
+    prefs(c).edit().putString("adhanSound", s).apply();
+  }
+
+  static String getAdhanSound(Context c) {
+    return prefs(c).getString("adhanSound", "adhan");
+  }
+
   static void saveAdhanScreen(Context c, boolean on) {
     prefs(c).edit().putBoolean("adhanScreen", on).apply();
   }

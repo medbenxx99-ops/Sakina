@@ -25,6 +25,7 @@ public class SakinaAlarmPlugin extends Plugin {
       Context c = getContext();
       AlarmScheduler.saveVolume(c, volume);
       AlarmScheduler.saveAdhanVolume(c, call.getString("adhanVolume", "mid"));
+      AlarmScheduler.saveAdhanSound(c, call.getString("adhanSound", AlarmScheduler.getAdhanSound(c)));
       Boolean screen = call.getBoolean("adhanScreen", true);
       AlarmScheduler.saveAdhanScreen(c, screen == null || screen);
       if (alarms == null) alarms = new JSArray();
@@ -85,6 +86,7 @@ public class SakinaAlarmPlugin extends Plugin {
       Integer seconds = call.getInt("seconds", 20);
       AlarmScheduler.saveVolume(getContext(), call.getString("volume", AlarmScheduler.getVolume(getContext())));
       AlarmScheduler.saveAdhanVolume(getContext(), call.getString("adhanVolume", AlarmScheduler.getAdhanVolume(getContext())));
+      AlarmScheduler.saveAdhanSound(getContext(), call.getString("adhanSound", AlarmScheduler.getAdhanSound(getContext())));
       Boolean screen = call.getBoolean("adhanScreen", true);
       AlarmScheduler.saveAdhanScreen(getContext(), screen == null || screen);
       AlarmScheduler.test(getContext(), kind, seconds == null ? 20 : seconds, call.getString("label", ""));

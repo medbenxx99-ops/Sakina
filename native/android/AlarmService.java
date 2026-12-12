@@ -226,7 +226,8 @@ public class AlarmService extends Service {
     audio = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
     applyStreamVolume(AlarmScheduler.getAdhanVolume(this));
     AudioAttributes attrs = alarmAttrs();
-    int res = getResources().getIdentifier("adhan", "raw", getPackageName());
+    int res = getResources().getIdentifier(AlarmScheduler.getAdhanSound(this), "raw", getPackageName());
+    if (res == 0) res = getResources().getIdentifier("adhan", "raw", getPackageName());
     try {
       if (res != 0) player = MediaPlayer.create(this, res, attrs, audio.generateAudioSessionId());
     } catch (Exception e) {
