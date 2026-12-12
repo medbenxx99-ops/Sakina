@@ -1,4 +1,4 @@
-const CACHE_NAME = "sakina-prayer-pwa-1.0.34";
+const CACHE_NAME = "sakina-prayer-pwa-1.0.35";
 const APP_SHELL = ["./","./index.html","./style.css","./app.js","./adhkar-data.js","./locations-data.js","./update-check.js","./native-alarm.js","./floating-dhikr.js","./wird.js","./version.js","./fonts/UthmanicHafs-v-3.0.ttf","./fonts/UthmanicWarsh-v-3.0-dots.ttf","./data/quran-hafs-rasm_uthmani-rasm_imlai.json","./data/quran-hafs-divisions.json","./data/quran-warsh-rasm_uthmani.json","./data/quran-warsh-divisions.json","./manifest.webmanifest","./icons/icon-192.png","./icons/icon-512.png"];
 self.addEventListener("install",event=>{
   event.waitUntil(caches.open(CACHE_NAME).then(cache=>cache.addAll(APP_SHELL)));
