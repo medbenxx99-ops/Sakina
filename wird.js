@@ -1,4 +1,5 @@
-/* الورد اليومي — حفص عن عاصم / ورش عن نافع (KFGQPC) — القارئ يختار الرواية */
+/* الورد اليومي — حفص عن عاصم / ورش عن نافع (KFGQPC) — القارئ يختار الرواية
+   العرض صفحات تتقلب كالمصحف: كل ورد يُقسَّم إلى صفحات بحجم الشاشة، تُقلَّب بالسحب أو الأزرار أو الأسهم. */
 (function(){
   var $ = function(id){ return document.getElementById(id); };
   var fontStyle=document.createElement("style");
@@ -32,16 +33,20 @@
   function today(){ var d=new Date(); return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate(); }
   function load(){
     var j={}; try{ j=JSON.parse(localStorage.getItem(KEY)||"{}"); }catch(e){}
-    return {ed:(j.ed==="warsh"?"warsh":"hafs"), opt:j.opt||"h1", cursor:j.cursor||0, khatma:j.khatma||0, doneDay:j.doneDay||"", font:j.font||26, hint:j.hint||""};
+    return {ed:(j.ed==="warsh"?"warsh":"hafs"), opt:j.opt||"h1", cursor:j.cursor||0, khatma:j.khatma||0, doneDay:j.doneDay||"", font:j.font||24, hint:j.hint||"",
+      pos:(typeof j.pos==="number"?j.pos:null)};
   }
   var st = load();
   function updateHint(){
     var el=$("wirdHint"); if(!el) return;
     el.textContent = st.doneDay===today() ? "✓ أتممت اليوم" : (st.hint||"");
   }
+  function save(){ try{localStorage.setItem(KEY,JSON.stringify(st));}catch(e){} }
 
   var Q=null, QED="", parts=[], preview=false, tset=null, ssset=null, refMap=null;
   var BASMALA="";
+  // حالة صفحات القراءة: pg الصفحة الحالية، pages عددها، start[p] أول آية تبدأ في الصفحة p (نسبةً إلى بداية الورد)
+  var BK={pg:0,pages:1,step:0,s:0,start:[],cur:null,tok:0,W:0,H:0};
   function bsearch(arr,x){
     var lo=0,hi=arr.length-1;
     while(lo<hi){ var m=(lo+hi+1)>>1; if(arr[m]<=x) lo=m; else hi=m-1; }
@@ -86,6 +91,7 @@
     var pa=bsearch(Q.p,s)+1, pb=bsearch(Q.p,e)+1;
     return "من سورة "+Q.sn[sa-1]+(sa!==sb?" إلى سورة "+Q.sn[sb-1]:"")+" · "+(pa===pb?"ص "+pa:"ص "+pa+" – "+pb);
   }
+  // كل آية داخل span ليمكن قياس الصفحة التي تقع فيها
   function renderText(i){
     var s=parts[i][0], e=parts[i][1], out=[];
     for(var n=s;n<e;n++){
@@ -96,38 +102,177 @@
         if(sn!==0 && Q.sb[sn]) out.push('<div class="w-bsm">'+esc(BASMALA)+'</div>');
       }
       if(n>0 && tset[n]) out.push('<span class="w-mark">۞</span> ');
-      out.push(esc(cleanVerse(a.text)));
-      if(a.ayah>0) out.push(' <span class="ay">'+ar(a.ayah)+'</span> ');
-      else out.push(' ');
+      out.push('<span class="av">'+esc(cleanVerse(a.text)));
+      if(a.ayah>0) out.push(' <span class="ay">'+ar(a.ayah)+'</span>');
+      out.push('</span> ');
     }
     return out.join("");
   }
+
+  /* ========== تقسيم الورد إلى صفحات بحجم الشاشة ========== */
+  // يضع نصاً عادياً (تحميل/خطأ/إتمام) بلا أعمدة ولا إزاحة
+  function plainText(html){
+    var t=$("wirdText"); t.removeAttribute("style"); $("wirdView").style.height="";
+    t.innerHTML=html;
+  }
+  function curIdx(){ return preview?Math.min(st.cursor,parts.length-1):st.cursor; }
+  function metrics(){
+    var view=$("wirdView"), book=$("wirdBook");
+    var vw=view.clientWidth; if(!vw) return null;
+    var fs=st.font, lh=Math.round(fs*2.05);
+    var vh=window.innerHeight||document.documentElement.clientHeight||700;
+    var top=book.getBoundingClientRect().top+(window.pageYOffset||0);
+    var pager=($("wirdPager").offsetHeight||44)+10;
+    var nav=document.querySelector(".bottom-nav");
+    var navH=nav?nav.offsetHeight+24:92;
+    var chrome=book.offsetHeight-view.offsetHeight;
+    var avail=vh-top-pager-navH-chrome-6;
+    // عدد الأسطر الكاملة التي تتسع، ثم نوزّع الفراغ المتبقي على ارتفاع السطر لتمتلئ الصفحة كصفحة المصحف
+    var n=Math.max(4,Math.floor(avail/lh));
+    if(avail>=lh*4) lh=Math.max(lh,Math.floor(avail/n));
+    return {vw:vw, fs:fs, lh:lh, G:28, H:n*lh};
+  }
+  function applyDims(m){
+    var t=$("wirdText");
+    $("wirdView").style.height=m.H+"px";
+    t.style.cssText='width:'+m.vw+'px;height:'+m.H+'px;column-width:'+m.vw+'px;column-gap:'+m.G+'px;'+
+      'font-size:'+m.fs+'px;line-height:'+m.lh+'px;font-family:"'+EDS[st.ed].font+'","Amiri Quran",serif;'+
+      'transition:none;transform:none;visibility:hidden';
+  }
+  function ensureFont(){
+    if(!document.fonts||!document.fonts.load) return Promise.resolve();
+    var f=EDS[st.ed].font;
+    return Promise.race([
+      document.fonts.load(st.font+'px "'+f+'"',"بسم الله الرحمن الرحيم"),
+      new Promise(function(r){ setTimeout(r,2500); })
+    ]).catch(function(){});
+  }
+  // يقيس العمود الذي تقع فيه كل آية (النص يتدفق في أعمدة من اليمين إلى اليسار، العمود = صفحة)
+  function measure(m){
+    var t=$("wirdText"), spans=t.querySelectorAll(".av");
+    var R=t.getBoundingClientRect().right, step=m.vw+m.G;
+    function col(r){ return Math.max(0,Math.floor((R-(r.left+r.right)/2)/step)); }
+    var fc=[], lc=[], maxc=0, k, c;
+    for(k=0;k<spans.length;k++){
+      var rs=spans[k].getClientRects();
+      if(!rs.length){ fc.push(k?lc[k-1]:0); lc.push(fc[k]); continue; }
+      var a=col(rs[0]), b=col(rs[rs.length-1]); if(b<a) b=a;
+      fc.push(a); lc.push(b); if(b>maxc) maxc=b;
+    }
+    var pages=maxc+1, start=[], cover=[];
+    for(k=0;k<spans.length;k++){
+      if(start[fc[k]]===undefined) start[fc[k]]=k;
+      for(c=fc[k];c<=lc[k];c++) if(cover[c]===undefined) cover[c]=k;
+    }
+    for(c=0;c<pages;c++){
+      if(start[c]===undefined) start[c]=(cover[c]!==undefined?cover[c]:(c?start[c-1]:0));
+    }
+    BK.pages=pages; BK.start=start; BK.step=step; BK.W=m.vw; BK.H=m.H;
+  }
+  function pageOf(ayah){
+    var k=ayah-BK.s, p=0;
+    for(var c=0;c<BK.pages;c++){ if(BK.start[c]<=k) p=c; else break; }
+    return p;
+  }
+  function layout(anchor){
+    var idx=curIdx(), tok=++BK.tok, m=metrics();
+    if(!m) return;
+    BK.s=parts[idx][0];
+    applyDims(m);
+    ensureFont().then(function(){
+      if(tok!==BK.tok) return;
+      var m2=metrics()||m;
+      if(m2.vw!==m.vw||m2.H!==m.H){ applyDims(m2); m=m2; }
+      measure(m);
+      show(anchor!=null?pageOf(anchor):0,false);
+      $("wirdText").style.visibility="visible";
+    });
+  }
+  function updatePager(){
+    var last=BK.pg>=BK.pages-1, nx=$("pgNext");
+    $("pgPrev").disabled=BK.pg<=0;
+    nx.textContent=last?"أتممت الورد ✓":"التالي ‹";
+    nx.classList.toggle("go-done",last);
+  }
+  function show(p,anim){
+    p=Math.max(0,Math.min(BK.pages-1,p)); BK.pg=p;
+    var t=$("wirdText");
+    t.style.transition=anim?"transform .32s cubic-bezier(.22,.7,.2,1)":"none";
+    t.style.transform="translateX("+(p*BK.step)+"px)";
+    var n=BK.s+BK.start[p], a=Q.a[n];
+    BK.cur=n; st.pos=n;
+    $("wbSurah").textContent="سورة "+Q.sn[a.surah-1];
+    $("wbJuz").textContent="الجزء "+ar(Math.ceil(a.hizb/2))+" · ص "+ar(a.page);
+    $("pgInfo").textContent="صفحة "+ar(p+1)+" من "+ar(BK.pages);
+    $("wirdBar").style.width=((p+1)/BK.pages*100)+"%";
+    updatePager(); save();
+  }
+  function turn(d){
+    var p=BK.pg+d;
+    if(p<0||p>BK.pages-1) return;
+    show(p,true);
+  }
+  // سحب الصفحة بالإصبع/الفأرة: السحب نحو اليمين = الصفحة التالية (كالمصحف)
+  function initDrag(){
+    var v=$("wirdView"), d=null;
+    v.addEventListener("pointerdown",function(e){
+      if(e.pointerType==="mouse"&&e.button!==0) return;
+      if(!BK.step||$("wirdBook").dataset.mode!=="read") return;
+      d={id:e.pointerId,x:e.clientX,y:e.clientY,t:Date.now(),dx:0,on:false};
+    });
+    v.addEventListener("pointermove",function(e){
+      if(!d||e.pointerId!==d.id) return;
+      var dx=e.clientX-d.x, dy=e.clientY-d.y;
+      if(!d.on){
+        if(Math.abs(dx)<8||Math.abs(dx)<Math.abs(dy)) return;
+        d.on=true; try{v.setPointerCapture(e.pointerId);}catch(x){}
+        $("wirdText").style.transition="none";
+      }
+      var edge=(BK.pg===0&&dx<0)||(BK.pg>=BK.pages-1&&dx>0);
+      d.dx=edge?dx*0.25:dx;
+      $("wirdText").style.transform="translateX("+(BK.pg*BK.step+d.dx)+"px)";
+    });
+    function end(e){
+      if(!d||e.pointerId!==d.id) return;
+      var was=d; d=null;
+      if(!was.on) return;
+      var dt=Math.max(1,Date.now()-was.t), vel=was.dx/dt;
+      var th=Math.min(80,BK.W*0.2);
+      if(was.dx>th||vel>0.5&&was.dx>20) turn(1);
+      else if(was.dx<-th||vel<-0.5&&was.dx<-20) turn(-1);
+      show(BK.pg,true);
+    }
+    v.addEventListener("pointerup",end);
+    v.addEventListener("pointercancel",end);
+  }
+
   function render(){
     if(!Q) return;
-    var idx=preview?Math.min(st.cursor,parts.length-1):st.cursor;
+    var idx=curIdx();
     var isDone=st.doneDay===today()&&!preview;
     $("wirdTitle").textContent=partTitle(idx);
     $("wirdRange").textContent=rangeText(idx);
     $("wirdDay").textContent="الورد "+(idx+1)+" من "+parts.length;
     $("wirdKhatma").textContent="ختمات مكتملة: "+st.khatma;
-    $("wirdBar").style.width=((idx)/parts.length*100)+"%";
-    $("wirdText").style.fontSize=st.font+"px";
-    $("wirdText").style.fontFamily='"'+EDS[st.ed].font+'","Amiri Quran",serif';
     $("wirdEyebrow").textContent=EDS[st.ed].eyebrow;
     $("wirdCredit").textContent=EDS[st.ed].credit;
     var chips=document.querySelectorAll("#wirdEd .t-chip");
     for(var c=0;c<chips.length;c++){ var on=chips[c].dataset.ed===st.ed; chips[c].classList.toggle("active",on); chips[c].setAttribute("aria-pressed",on?"true":"false"); }
+    $("wirdBook").dataset.mode=isDone?"done":"read";
+    $("wirdPager").classList.toggle("is-done",isDone);
     if(isDone){
+      BK.tok++; BK.step=0;
       $("wirdTitle").textContent="ورد الغد: "+partTitle(idx);
-      $("wirdText").innerHTML='<div class="wird-done">✓<br>أتممت ورد اليوم<br><small>تقبّل الله منك. يمكنك قراءة الورد التالي الآن إن شئت.</small></div>';
-    } else $("wirdText").innerHTML=renderText(idx);
-    $("wirdPrev").disabled=idx<=0;
-    $("wirdNext").disabled=idx>=parts.length-1;
-    var d=$("wirdDone");
-    if(isDone){d.textContent="✓ أتممت ورد اليوم — اقرأ الورد التالي";d.dataset.mode="more";}
-    else{d.textContent="أتممت ورد اليوم ✓";d.dataset.mode="done";}
+      $("wirdBar").style.width="100%";
+      plainText('<div class="wird-done">✓<br>أتممت ورد اليوم<br><small>تقبّل الله منك. يمكنك قراءة الورد التالي الآن إن شئت.</small></div>');
+      $("wirdDone").textContent="✓ أتممت ورد اليوم — اقرأ الورد التالي";
+    } else {
+      var p=parts[idx], anchor=(st.pos!=null&&st.pos>=p[0]&&st.pos<p[1])?st.pos:null;
+      var t=$("wirdText"); t.innerHTML=renderText(idx);
+      layout(anchor);
+    }
     st.hint="اليوم: "+partTitle(st.cursor); updateHint();
-    try{localStorage.setItem(KEY,JSON.stringify(st));}catch(e){}
+    save();
   }
   function fill(){
     $("wirdSize").innerHTML=availOpts().map(function(o){return '<option value="'+o.id+'">'+o.label+'</option>';}).join("");
@@ -171,18 +316,23 @@
   // تبديل الرواية: نحافظ على موضع القارئ (السورة والآية) ونعيد بناء الأجزاء
   function setEdition(ed){
     if(ed===st.ed&&Q)return;
-    var ref=(Q&&parts.length)?hafsRef(parts[st.cursor][0]):null;
-    st.ed=ed;
-    $("wirdText").innerHTML='<div class="loading">جارٍ تحميل المصحف...</div>';
+    var ref=(Q&&parts.length)?hafsRef(BK.cur!=null?BK.cur:parts[st.cursor][0]):null;
+    st.ed=ed; BK.tok++;
+    plainText('<div class="loading">جارٍ تحميل المصحف...</div>');
     loadData().then(function(){
       buildParts();
-      if(ref&&refMap[ref]!==undefined) st.cursor=Math.max(0,bsearch(parts.map(function(p){return p[0];}),refMap[ref]));
-      else st.cursor=0;
+      st.pos=null;
+      if(ref&&refMap[ref]!==undefined){
+        var a=refMap[ref];
+        st.cursor=Math.max(0,bsearch(parts.map(function(p){return p[0];}),a));
+        st.pos=a;
+      } else st.cursor=0;
       fill();preview=false;render();window.scrollTo({top:0});
     }).catch(loadFail);
   }
   function loadFail(){
-    $("wirdText").innerHTML='<div class="loading">تعذر تحميل المصحف. تحقق من الاتصال ثم أعد المحاولة.</div>';
+    BK.tok++;
+    plainText('<div class="loading">تعذر تحميل المصحف. تحقق من الاتصال ثم أعد المحاولة.</div>');
   }
   function start(){buildParts();fill();preview=false;render();}
   window.openWird=function(){
@@ -190,12 +340,24 @@
     loadData().then(start).catch(loadFail);
   };
   function done(){
-    if($("wirdDone").dataset.mode==="more"){preview=true;if(st.cursor<parts.length)render();window.scrollTo({top:0});return;}
-    st.doneDay=today();st.cursor++;
+    if(st.doneDay===today()&&!preview){ // وضع «اقرأ الورد التالي»
+      preview=true; st.pos=null; render(); window.scrollTo({top:0}); return;
+    }
+    st.doneDay=today();st.cursor++;st.pos=null;
     if(st.cursor>=parts.length){st.cursor=0;st.khatma++;if(window.toast)window.toast("ما شاء الله — ختمتَ المصحف، تقبّل الله");}
     else if(window.toast)window.toast("تقبّل الله منك — أتممت ورد اليوم ✓");
     preview=false;render();window.scrollTo({top:0});
     try{navigator.vibrate&&navigator.vibrate([30,40,30]);}catch(e){}
+  }
+  function goPart(d){
+    var c=st.cursor+d;
+    if(c<0||c>=parts.length) return;
+    st.cursor=c; st.pos=null; preview=false; render(); window.scrollTo({top:0});
+  }
+  function changeFont(d){
+    var f=Math.max(18,Math.min(48,st.font+d));
+    if(f===st.font) return;
+    st.font=f; render();
   }
   function init(){
     updateHint();
@@ -205,27 +367,50 @@
     Array.prototype.forEach.call(document.querySelectorAll("#wirdEd .t-chip"),function(b){
       b.addEventListener("click",function(){ setEdition(b.dataset.ed); });
     });
-    $("wirdBigger").addEventListener("click",function(){st.font=Math.min(48,st.font+2);render();});
-    $("wirdSmaller").addEventListener("click",function(){st.font=Math.max(18,st.font-2);render();});
-    $("wirdPrev").addEventListener("click",function(){if(st.cursor>0){st.cursor--;preview=false;render();window.scrollTo({top:0});}});
-    $("wirdNext").addEventListener("click",function(){if(st.cursor<parts.length-1){st.cursor++;preview=false;render();window.scrollTo({top:0});}});
+    $("wirdBigger").addEventListener("click",function(){changeFont(2);});
+    $("wirdSmaller").addEventListener("click",function(){changeFont(-2);});
+    // يمين المصحف = الصفحة السابقة، يسار المصحف = التالية
+    $("pgPrev").addEventListener("click",function(){turn(-1);});
+    $("pgNext").addEventListener("click",function(){
+      if(BK.pg>=BK.pages-1) done(); else turn(1);
+    });
+    $("wirdPrev").addEventListener("click",function(){goPart(-1);});
+    $("wirdNext").addEventListener("click",function(){goPart(1);});
+    initDrag();
+    document.addEventListener("keydown",function(e){
+      var v=$("view-wird"); if(!v||v.hidden||$("wirdBook").dataset.mode!=="read") return;
+      var tg=e.target&&e.target.tagName; if(tg==="SELECT"||tg==="INPUT"||tg==="TEXTAREA") return;
+      if(e.key==="ArrowLeft"){ turn(1); e.preventDefault(); }
+      else if(e.key==="ArrowRight"){ turn(-1); e.preventDefault(); }
+    });
+    var rz;
+    window.addEventListener("resize",function(){
+      clearTimeout(rz);
+      rz=setTimeout(function(){
+        var v=$("view-wird");
+        if(!Q||!v||v.hidden||$("wirdBook").dataset.mode!=="read"||!BK.step) return;
+        var m=metrics();
+        if(m&&(m.vw!==BK.W||m.H!==BK.H)) layout(BK.cur);
+      },180);
+    });
     $("wirdSize").addEventListener("change",function(e){
       var firstAyah=parts.length?parts[st.cursor][0]:0;
       st.opt=e.target.value;buildParts();
       st.cursor=Math.max(0,bsearch(parts.map(function(p){return p[0];}),firstAyah));
+      st.pos=null;
       fill();preview=false;render();
     });
     $("wirdStart").addEventListener("change",function(e){
       var a=Q.h[Number(e.target.value)-1];
       st.cursor=Math.max(0,bsearch(parts.map(function(p){return p[0];}),a));
+      st.pos=null;
       preview=false;render();window.scrollTo({top:0});
     });
     $("wirdReset").addEventListener("click",function(){
       if(!confirm("العودة إلى بداية المصحف وتصفير الختمات؟"))return;
-      st.cursor=0;st.khatma=0;st.doneDay="";preview=false;fill();render();
+      st.cursor=0;st.khatma=0;st.doneDay="";st.pos=null;preview=false;fill();render();
     });
   }
   window.toast=window.toast||null;
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
 })();
-                             

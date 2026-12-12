@@ -129,31 +129,48 @@
 
     <!-- ============ ورد القرآن ============ -->
     <div id="view-wird" class="view" hidden>
-      <div class="page-head"><div><p class="eyebrow" id="wirdEyebrow">مصحف رواية حفص</p><h2>ورد القرآن اليومي</h2></div><button id="wirdBack" class="icon-btn" aria-label="رجوع">›</button></div>
-      <div id="wirdEd" class="wird-ed" role="group" aria-label="الرواية">
-        <button class="t-chip" type="button" data-ed="hafs">حفص عن عاصم</button>
-        <button class="t-chip" type="button" data-ed="warsh">ورش عن نافع</button>
-      </div>
       <section class="wird-sum">
-        <div id="wirdTitle" class="wird-title">...</div>
-        <div id="wirdRange" class="wird-range"></div>
+        <div class="wird-top">
+          <button id="wirdBack" class="icon-btn" aria-label="رجوع">›</button>
+          <div class="wird-head">
+            <p class="eyebrow" id="wirdEyebrow">مصحف رواية حفص</p>
+            <div id="wirdTitle" class="wird-title">...</div>
+            <div id="wirdRange" class="wird-range"></div>
+          </div>
+          <div class="wird-fs">
+            <button id="wirdBigger" class="t-chip" type="button" aria-label="تكبير الخط">أ+</button>
+            <button id="wirdSmaller" class="t-chip" type="button" aria-label="تصغير الخط">أ−</button>
+          </div>
+        </div>
         <div class="wird-meta"><span id="wirdDay"></span><span id="wirdKhatma"></span></div>
         <div class="wird-bar"><i id="wirdBar"></i></div>
       </section>
-      <div class="wird-tools">
-        <button id="wirdSmaller" class="t-chip" type="button" aria-label="تصغير الخط">أ−</button>
-        <button id="wirdBigger" class="t-chip" type="button" aria-label="تكبير الخط">أ+</button>
-        <button id="wirdPrev" class="t-chip" type="button">السابق</button>
-        <button id="wirdNext" class="t-chip" type="button">التالي</button>
+      <div id="wirdBook" class="wird-book" data-mode="read">
+        <div class="wb-run"><span id="wbSurah"></span><span id="wbJuz"></span></div>
+        <div id="wirdView" class="wb-view">
+          <article id="wirdText" class="wird-text" lang="ar" dir="rtl"><div class="loading">جارٍ تحميل المصحف...</div></article>
+        </div>
       </div>
-      <article id="wirdText" class="wird-text" lang="ar" dir="rtl"><div class="loading">جارٍ تحميل المصحف...</div></article>
-      <button id="wirdDone" class="primary-btn full" type="button">أتممت ورد اليوم ✓</button>
+      <div id="wirdPager" class="wird-pager">
+        <button id="pgPrev" class="t-chip" type="button">› السابق</button>
+        <div id="pgInfo" class="pg-info" aria-live="polite"></div>
+        <button id="pgNext" class="t-chip" type="button">التالي ‹</button>
+        <button id="wirdDone" class="primary-btn full" type="button">أتممت ورد اليوم ✓</button>
+      </div>
+      <p class="wird-tip">اسحب الصفحة نحو اليمين للصفحة التالية، ونحو اليسار للرجوع</p>
       <details class="wird-opts card">
         <summary>إعدادات الورد</summary>
+        <div class="setting-row"><div><b>الرواية</b><small>حفص عن عاصم أو ورش عن نافع</small></div>
+          <div id="wirdEd" class="wird-ed" role="group" aria-label="الرواية">
+            <button class="t-chip" type="button" data-ed="hafs">حفص</button>
+            <button class="t-chip" type="button" data-ed="warsh">ورش</button>
+          </div></div>
         <div class="setting-row"><div><b>مقدار الورد اليومي</b><small id="wirdOptHint"></small></div>
           <select id="wirdSize" aria-label="مقدار الورد"></select></div>
         <div class="setting-row"><div><b>ابدأ من الحزب</b><small>ينقلك إلى بداية الحزب المختار</small></div>
           <select id="wirdStart" aria-label="الحزب"></select></div>
+        <div class="setting-row"><div><b>تنقّل بين الأوراد</b><small>انتقل إلى الورد السابق أو التالي</small></div>
+          <div class="wird-ed"><button id="wirdPrev" class="t-chip" type="button">السابق</button><button id="wirdNext" class="t-chip" type="button">التالي</button></div></div>
         <div class="setting-row"><div><b>إعادة الورد</b><small>العودة إلى بداية المصحف وتصفير الختمات</small></div>
           <button id="wirdReset" class="small-btn" type="button">إعادة</button></div>
       </details>
@@ -252,6 +269,7 @@
       <button id="obStart" class="primary-btn full">ابدأ</button>
     </div>
   </div>
+  <script src="./version.js"></script>
   <script src="./adhkar-data.js" defer></script>
   <script src="./locations-data.js" defer></script>
   <script src="./app.js" defer></script>
