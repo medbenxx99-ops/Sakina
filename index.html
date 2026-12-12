@@ -91,20 +91,36 @@
 
     <!-- ============ الأذكار ============ -->
     <div id="view-adhkar" class="view" hidden>
-    <section class="section">
+    <section id="adhkarListView" class="section">
       <div class="section-heading"><div><p class="eyebrow">زاد القلب</p><h2>الأذكار</h2></div></div>
-      <div class="tabs" role="tablist">
-        <button class="tab active" data-tab="morning">أذكار الصباح</button>
-        <button class="tab" data-tab="evening">أذكار المساء</button>
-        <button class="tab" data-tab="wake">أذكار الاستيقاظ</button>
-        <button class="tab" data-tab="afterprayer">بعد الصلاة</button>
-        <button class="tab" data-tab="sleep">أذكار النوم</button>
-        <button class="tab" data-tab="daily">أذكار يومية</button>
-        <button class="tab" data-tab="dua">أدعية</button>
+      <div id="adhkarCats" class="adk-cats"></div>
+      <div class="adk-daily card">
+        <div class="adk-daily-top"><span class="adk-daily-ic" aria-hidden="true">↗</span><span>التقدم اليومي</span></div>
+        <div id="adkDailyText" class="adk-daily-sub"></div>
+        <div class="adk-bar"><i id="adkDailyBar"></i></div>
       </div>
-      <div class="dhikr-summary"><span id="dhikrSummary"></span><button id="dhikrReset" class="dhikr-reset" type="button">إعادة</button></div>
-      <p class="dhikr-hint">المس أي جزء من الذكر لتُحتسب قراءة</p>
-      <div id="dhikrList" class="dhikr-list"></div>
+    </section>
+    <section id="adhkarDetailView" class="section adk-detail" hidden>
+      <div class="adk-head">
+        <button id="adkBack" class="icon-btn" type="button" aria-label="رجوع">›</button>
+        <h2 id="adkTitle"></h2>
+        <button id="adkResetAll" class="dhikr-reset" type="button">إعادة</button>
+      </div>
+      <div class="adk-prog card">
+        <div class="adk-prog-row"><span id="adkLeft"></span><span id="adkPos"></span></div>
+        <div class="adk-bar"><i id="adkBar"></i></div>
+      </div>
+      <div class="adk-card card">
+        <p id="adkText" class="adk-text"></p>
+        <div id="adkNote" class="adk-note"></div>
+        <button id="adkReset" class="adk-rst" type="button" aria-label="إعادة عدّ هذا الذكر">↻</button>
+        <button id="adkTap" class="adk-tap" type="button" aria-label="عدّ"><span class="adk-tap-in"><b id="adkCount">0</b><small id="adkTapLbl">انقر للعد</small></span></button>
+        <div id="adkNeed" class="adk-need"></div>
+      </div>
+      <div class="adk-nav">
+        <button id="adkNext" class="adk-navbtn" type="button">التالي</button>
+        <button id="adkPrev" class="adk-navbtn" type="button">السابق</button>
+      </div>
     </section>
     </div>
 

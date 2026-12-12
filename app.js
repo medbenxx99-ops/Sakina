@@ -294,56 +294,88 @@ function loadProgress(){
 let dhikrProgress=loadProgress();
 function saveProgress(){ try{localStorage.setItem("sakina-adhkar-progress",JSON.stringify(dhikrProgress));}catch{} }
 function doneCount(tab,i){ return (dhikrProgress.data[tab]&&dhikrProgress.data[tab][i])||0; }
-function updateDhikrCard(card,item,i){
-  const total=item[2], done=Math.min(doneCount(activeTab,i),total), left=total-done;
-  const complete=left===0;
-  card.classList.toggle("done",complete);
-  card.classList.toggle("progress",!complete&&done>0);
-  card.style.setProperty("--p",(done/total*100)+"%");
-  card.setAttribute("aria-pressed",complete?"true":"false");
-  const badge=card.querySelector(".dhikr-count");
-  badge.textContent=complete?"✓ اكتمل":(total>1?`باقي ${left} من ${total}`:"المس للقراءة");
+/* ===== الأذكار: قائمة الأقسام + شاشة الذكر بعدّاد دائري ===== */
+const ADK_CATS=[["morning","أذكار الصباح"],["evening","أذكار المساء"],["sleep","أذكار النوم"],["wake","أذكار الاستيقاظ"],["afterprayer","أذكار بعد الصلاة"],["daily","أذكار يومية"],["dua","أدعية"]];
+let adkIdx=0, adkTimer=null;
+function catDoneCount(tab){ return adhkar[tab].filter((it,i)=>doneCount(tab,i)>=it[2]).length; }
+function showAdhkarList(){
+  clearTimeout(adkTimer);
+  $("adhkarDetailView").hidden=true; $("adhkarListView").hidden=false;
+  renderAdhkarList();
 }
-function updateDhikrSummary(){
-  const list=adhkar[activeTab];
-  const n=list.filter((it,i)=>doneCount(activeTab,i)>=it[2]).length;
-  $("dhikrSummary").textContent=n===list.length?`✓ اكتملت جميع الأذكار (${n}/${list.length})`:`المكتمل: ${n} من ${list.length}`;
-  $("dhikrSummary").classList.toggle("all-done",n===list.length);
-}
-function renderDhikr(){
+function renderAdhkarList(){
   dhikrProgress=loadProgress();
-  const list=adhkar[activeTab];
-  $("dhikrList").innerHTML=list.map((item,i)=>`<article class="dhikr-card" role="button" tabindex="0" data-i="${i}">
-    <p class="dhikr-text">${item[0]}</p>
-    <div class="dhikr-bottom"><span>${item[1]}</span><span class="dhikr-count"></span></div>
-  </article>`).join("");
-  const cards=document.querySelectorAll(".dhikr-card");
-  cards.forEach(card=>{
-    const i=Number(card.dataset.i), item=list[i];
-    updateDhikrCard(card,item,i);
-    const tap=()=>{
-      if(doneCount(activeTab,i)>=item[2]) return;
-      dhikrProgress.data[activeTab]=dhikrProgress.data[activeTab]||{};
-      dhikrProgress.data[activeTab][i]=doneCount(activeTab,i)+1;
-      saveProgress();
-      card.classList.remove("tap"); void card.offsetWidth; card.classList.add("tap");
-      updateDhikrCard(card,item,i); updateDhikrSummary();
-      try{ navigator.vibrate&&navigator.vibrate(doneCount(activeTab,i)>=item[2]?[30,40,30]:12); }catch{}
-    };
-    card.addEventListener("click",tap);
-    card.addEventListener("keydown",e=>{ if(e.key==="Enter"||e.key===" "){e.preventDefault();tap();} });
-  });
-  updateDhikrSummary();
+  let all=0, done=0;
+  $("adhkarCats").innerHTML=ADK_CATS.map(([tab,title])=>{
+    const total=adhkar[tab].length, n=catDoneCount(tab);
+    all+=total; done+=n;
+    return `<button class="adk-cat card${n===total?" complete":""}" type="button" data-tab="${tab}">
+      <div class="adk-cat-top"><div><b>${title}</b><small>${n} من ${total} ذكر</small></div><span class="adk-chev" aria-hidden="true">‹</span></div>
+      <div class="adk-bar"><i style="width:${total?n/total*100:0}%"></i></div></button>`;
+  }).join("");
+  $("adhkarCats").querySelectorAll(".adk-cat").forEach(btn=>btn.addEventListener("click",()=>openCat(btn.dataset.tab)));
+  const pct=all?Math.round(done/all*100):0;
+  $("adkDailyText").textContent=`${done} من ${all} ذكر · ${pct}%`;
+  $("adkDailyBar").style.width=pct+"%";
 }
-$("dhikrReset").addEventListener("click",()=>{
-  if(!confirm("إعادة عدّ هذه المجموعة من الأذكار؟")) return;
-  delete dhikrProgress.data[activeTab]; saveProgress(); renderDhikr();
+function openCat(tab,startAt){
+  activeTab=tab; dhikrProgress=loadProgress();
+  const list=adhkar[tab];
+  let i=typeof startAt==="number"?startAt:list.findIndex((it,k)=>doneCount(tab,k)<it[2]);
+  adkIdx=i<0?0:i;
+  $("adhkarListView").hidden=true; $("adhkarDetailView").hidden=false;
+  renderDetail(); window.scrollTo({top:0});
+}
+function renderDetail(){
+  const tab=activeTab, list=adhkar[tab], item=list[adkIdx], total=item[2];
+  const done=Math.min(doneCount(tab,adkIdx),total), complete=done>=total;
+  const doneItems=catDoneCount(tab);
+  $("adkTitle").textContent=(ADK_CATS.find(c=>c[0]===tab)||[0,""])[1];
+  $("adkPos").textContent=`${adkIdx+1} من ${list.length}`;
+  $("adkLeft").textContent=doneItems===list.length?"✓ اكتملت الأذكار":`${list.length-doneItems} متبقي`;
+  $("adkBar").style.width=(doneItems/list.length*100)+"%";
+  const t=$("adkText"); t.textContent=item[0]; t.classList.toggle("long",item[0].length>220);
+  $("adkNote").textContent=item[1];
+  $("adkCount").textContent=complete?"✓":done;
+  $("adkTapLbl").textContent=complete?(adkIdx<list.length-1?"اكتمل · التالي":"اكتمل"):"انقر للعد";
+  $("adkNeed").textContent=`العدد المطلوب: ${total}`;
+  const tap=$("adkTap"); tap.classList.toggle("done",complete); tap.style.setProperty("--p",(done/total*100));
+  $("adkPrev").disabled=adkIdx<=0; $("adkNext").disabled=adkIdx>=list.length-1;
+}
+function adkGo(i){
+  clearTimeout(adkTimer);
+  const n=adhkar[activeTab].length;
+  if(i<0||i>=n) return;
+  adkIdx=i; renderDetail();
+}
+function adkTap(){
+  const tab=activeTab, list=adhkar[tab], item=list[adkIdx], total=item[2];
+  if(doneCount(tab,adkIdx)>=total){ if(adkIdx<list.length-1) adkGo(adkIdx+1); return; }
+  dhikrProgress.data[tab]=dhikrProgress.data[tab]||{};
+  dhikrProgress.data[tab][adkIdx]=doneCount(tab,adkIdx)+1;
+  saveProgress();
+  const btn=$("adkTap"); btn.classList.remove("pop"); void btn.offsetWidth; btn.classList.add("pop");
+  const complete=doneCount(tab,adkIdx)>=total;
+  renderDetail();
+  try{ navigator.vibrate&&navigator.vibrate(complete?[30,40,30]:12); }catch{}
+  if(complete){
+    if(catDoneCount(tab)===list.length) toast("تقبّل الله — اكتملت "+$("adkTitle").textContent);
+    else if(adkIdx<list.length-1){ const at=adkIdx; adkTimer=setTimeout(()=>{ if(adkIdx===at&&!$("adhkarDetailView").hidden) adkGo(at+1); },650); }
+  }
+}
+$("adkTap").addEventListener("click",adkTap);
+$("adkPrev").addEventListener("click",()=>adkGo(adkIdx-1));
+$("adkNext").addEventListener("click",()=>adkGo(adkIdx+1));
+$("adkBack").addEventListener("click",showAdhkarList);
+$("adkReset").addEventListener("click",()=>{
+  if(dhikrProgress.data[activeTab]) delete dhikrProgress.data[activeTab][adkIdx];
+  saveProgress(); clearTimeout(adkTimer); renderDetail();
 });
-document.querySelectorAll(".tab").forEach(btn=>btn.addEventListener("click",()=>{
-  document.querySelectorAll(".tab").forEach(b=>b.classList.remove("active"));
-  btn.classList.add("active"); activeTab=btn.dataset.tab; renderDhikr();
-}));
-renderDhikr();
+$("adkResetAll").addEventListener("click",()=>{
+  if(!confirm("إعادة عدّ هذه المجموعة من الأذكار؟")) return;
+  delete dhikrProgress.data[activeTab]; saveProgress(); clearTimeout(adkTimer); adkIdx=0; renderDetail();
+});
+showAdhkarList();
 
 window.addEventListener("beforeinstallprompt",e=>{
   e.preventDefault(); deferredInstallPrompt=e; $("installBtn").hidden=false;
@@ -365,11 +397,9 @@ function showView(v){
   document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.view===navKey));
   window.scrollTo({top:0});
 }
-document.querySelectorAll(".nav-item").forEach(btn=>btn.addEventListener("click",()=>showView(btn.dataset.view)));
+document.querySelectorAll(".nav-item").forEach(btn=>btn.addEventListener("click",()=>{ if(btn.dataset.view==="adhkar") showAdhkarList(); showView(btn.dataset.view); }));
 function openAdhkarTab(tab){
-  activeTab = tab;
-  document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));
-  renderDhikr(); showView("adhkar");
+  showView("adhkar"); openCat(tab);
 }
 $("quickAdhkar").addEventListener("click",()=>openAdhkarTab(new Date().getHours()<15?"morning":"evening"));
 $("quickWird").addEventListener("click",()=>{ if(window.openWird) window.openWird(); else toast("تعذر فتح الورد"); });
