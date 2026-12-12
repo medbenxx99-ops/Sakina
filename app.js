@@ -283,7 +283,15 @@ $("obStart").addEventListener("click",()=>{
   loadPrayerTimes();
 });
 if(!settings.onboarded) openOnboarding(true);
-setInterval(()=>{updateNextPrayer();},1000);
+function updateGreeting(){
+  const el=document.getElementById("greeting"); if(!el) return;
+  const h=new Date().getHours();
+  const g=h>=4&&h<12?"صباح النور":h>=12&&h<17?"طاب يومك":h>=17&&h<21?"مساء النور":"طابت ليلتك";
+  const t=g+"، حيّ على الصلاة";
+  if(el.textContent!==t) el.textContent=t;
+}
+updateGreeting();
+setInterval(()=>{updateNextPrayer();updateGreeting();},1000);
 
 function todayKey(){const d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate();}
 function loadProgress(){
