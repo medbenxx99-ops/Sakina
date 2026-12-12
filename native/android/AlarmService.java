@@ -28,6 +28,8 @@ public class AlarmService extends Service {
   static final int NOTIF_ID = 7731;
   private static final long MAX_RING_MS = 150000L;
   private static final long MAX_ADHAN_MS = 8 * 60 * 1000L;
+  /** Adhan file (res/raw) for the alarm being played; empty = the saved choice. */
+  private String adhanSoundName = "";
 
   private MediaPlayer player;
   private Vibrator vibrator;
@@ -69,6 +71,8 @@ public class AlarmService extends Service {
 
     String kind = intent.getStringExtra("kind");
     if (kind == null) kind = "first";
+    String snd = intent.getStringExtra("sound");
+    adhanSoundName = snd == null ? "" : snd;
     boolean isAdhan = "adhan".equals(kind);
     boolean isFinal = "final".equals(kind);
 
@@ -226,7 +230,8 @@ public class AlarmService extends Service {
     audio = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
     applyStreamVolume(AlarmScheduler.getAdhanVolume(this));
     AudioAttributes attrs = alarmAttrs();
-    int res = getResources().getIdentifier(AlarmScheduler.getAdhanSound(this), "raw", getPackageName());
+    String soundName = adhanSoundName.matches("[a-z0-9_]{1,40}") ? adhanSoundName : AlarmScheduler.getAdhanSound(this);
+    int res = getResources().getIdentifier(soundName, "raw", getPackageName());
     if (res == 0) res = getResources().getIdentifier("adhan", "raw", getPackageName());
     try {
       if (res != 0) player = MediaPlayer.create(this, res, attrs, audio.generateAudioSessionId());

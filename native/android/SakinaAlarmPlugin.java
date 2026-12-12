@@ -89,7 +89,7 @@ public class SakinaAlarmPlugin extends Plugin {
       AlarmScheduler.saveAdhanSound(getContext(), call.getString("adhanSound", AlarmScheduler.getAdhanSound(getContext())));
       Boolean screen = call.getBoolean("adhanScreen", true);
       AlarmScheduler.saveAdhanScreen(getContext(), screen == null || screen);
-      AlarmScheduler.test(getContext(), kind, seconds == null ? 20 : seconds, call.getString("label", ""));
+      AlarmScheduler.test(getContext(), kind, seconds == null ? 20 : seconds, call.getString("label", ""), call.getString("sound", ""));
       call.resolve();
     } catch (Exception e) {
       call.reject(String.valueOf(e.getMessage()));

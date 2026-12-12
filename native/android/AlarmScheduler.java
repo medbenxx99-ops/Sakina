@@ -40,12 +40,13 @@ final class AlarmScheduler {
 
   /** Name of the adhan file in res/raw (letters, digits, underscore only). */
   static void saveAdhanSound(Context c, String v) {
-    String s = (v != null && v.matches("[a-z0-9_]{1,40}")) ? v : "adhan";
+    String s = (v != null && v.matches("[a-z0-9_]{1,40}") && !"adhan_fajr".equals(v)) ? v : "adhan";
     prefs(c).edit().putString("adhanSound", s).apply();
   }
 
   static String getAdhanSound(Context c) {
-    return prefs(c).getString("adhanSound", "adhan");
+    String s = prefs(c).getString("adhanSound", "adhan");
+    return "adhan_fajr".equals(s) ? "adhan" : s; // أذان الفجر للفجر فقط
   }
 
   static void saveAdhanScreen(Context c, boolean on) {
@@ -134,7 +135,7 @@ final class AlarmScheduler {
   }
 
   /** One-off test alarm (not persisted). */
-  static void test(Context c, String kind, int seconds, String label) {
+  static void test(Context c, String kind, int seconds, String label, String sound) {
     try {
       long at = System.currentTimeMillis() + seconds * 1000L;
       boolean isFinal = "final".equals(kind);
@@ -144,6 +145,7 @@ final class AlarmScheduler {
       o.put("at", at);
       o.put("kind", isAdhan ? "adhan" : (isFinal ? "final" : "first"));
       o.put("label", label == null ? "" : label);
+      o.put("sound", sound == null ? "" : sound);
       o.put("finalAt", isFinal ? at : at + 10 * 60 * 1000L);
       o.put("adhanAt", isFinal ? at : at + 10 * 60 * 1000L);
       set(c, o);
@@ -158,6 +160,7 @@ final class AlarmScheduler {
       i.putExtra("id", o.optInt("id"));
       i.putExtra("kind", o.optString("kind", "first"));
       i.putExtra("label", o.optString("label", ""));
+      i.putExtra("sound", o.optString("sound", ""));
       i.putExtra("finalAt", o.optLong("finalAt", 0));
       i.putExtra("adhanAt", o.optLong("adhanAt", 0));
     }

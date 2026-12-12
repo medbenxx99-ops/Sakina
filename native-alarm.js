@@ -25,7 +25,9 @@
   }
 
   // الأذانات المتاحة: القيمة = اسم ملف الصوت في native/res/raw
-  var SOUNDS = [['adhan', 'الأذان الافتراضي'], ['adhan_blidi', 'أذان البليدي'], ['adhan_fajr', 'أذان الفجر'], ['adhan_zaylai', 'أذان عبدالله الزيلعي']];
+  // أذان الفجر له صوت خاص («الصلاة خير من النوم») ولا يُستعمل لغير الفجر
+  var FAJR_SOUND = 'adhan_fajr';
+  var SOUNDS = [['adhan', 'الأذان الافتراضي'], ['adhan_blidi', 'أذان البليدي'], ['adhan_zaylai', 'أذان عبدالله الزيلعي']];
   function validSound(v) { return SOUNDS.some(function (s) { return s[0] === v; }); }
   // إعدادات المنبه الأصلي: بعد كم دقيقة التنبيه الأخير، ومستوى الصوت
   function getNative() {
@@ -109,7 +111,7 @@
               at = finalAt.getTime() + 180000;
             }
             if (at > now.getTime() && at <= limit.getTime()) {
-              alarms.push({ id: ADHAN_OFFSET + (id - 20000000) * 10 + p[2], at: at, kind: 'adhan', label: p[1] });
+              alarms.push({ id: ADHAN_OFFSET + (id - 20000000) * 10 + p[2], at: at, kind: 'adhan', label: p[1], sound: p[0] === 'Fajr' ? FAJR_SOUND : nat.adhanSound });
             }
           });
         });
@@ -195,7 +197,7 @@
         var n = getNative(); n.adhan[p[0]] = input.checked; saveNative(n); schedule();
       });
     });
-    addRow(card, 'صوت الأذان', 'اختر الأذان ثم اضغط «تجربة الأذان» لسماعه',
+    addRow(card, 'صوت أذان الظهر والعصر والمغرب والعشاء', 'اختر الأذان ثم اضغط «تجربة الأذان». أذان الفجر له صوت خاص',
       makeSelect('adhanSound', SOUNDS, nat.adhanSound, function (v) {
         var n = getNative(); n.adhanSound = v; saveNative(n); schedule();
       }));
@@ -218,10 +220,21 @@
     ta.className = 'primary-btn full';
     ta.textContent = 'تجربة الأذان';
     ta.addEventListener('click', function () {
-      P.test({ kind: 'adhan', seconds: 3, label: 'الظهر', adhanVolume: getNative().adhanVol, adhanSound: getNative().adhanSound, adhanScreen: getNative().adhanScreen }).then(function () {
+      P.test({ kind: 'adhan', seconds: 3, label: 'الظهر', sound: getNative().adhanSound, adhanVolume: getNative().adhanVol, adhanSound: getNative().adhanSound, adhanScreen: getNative().adhanScreen }).then(function () {
         ta.textContent = 'سيبدأ الأذان بعد ثوانٍ...';
         setTimeout(function () { ta.textContent = 'تجربة الأذان'; }, 8000);
       }).catch(function (e) { ta.textContent = 'تعذرت التجربة'; console.warn(e); });
+    });
+    var tf = document.createElement('button');
+    tf.id = 'testFajrAdhanBtn';
+    tf.className = 'primary-btn full';
+    tf.style.marginTop = '8px';
+    tf.textContent = 'تجربة أذان الفجر';
+    tf.addEventListener('click', function () {
+      P.test({ kind: 'adhan', seconds: 3, label: 'الفجر', sound: FAJR_SOUND, adhanVolume: getNative().adhanVol, adhanScreen: getNative().adhanScreen }).then(function () {
+        tf.textContent = 'سيبدأ الأذان بعد ثوانٍ...';
+        setTimeout(function () { tf.textContent = 'تجربة أذان الفجر'; }, 8000);
+      }).catch(function (e) { tf.textContent = 'تعذرت التجربة'; console.warn(e); });
     });
     var sa = document.createElement('button');
     sa.id = 'stopAdhanBtn';
@@ -230,6 +243,7 @@
     sa.textContent = 'إيقاف الأذان / المنبه';
     sa.addEventListener('click', function () { P.stopSound().catch(function () {}); });
     card.appendChild(ta);
+    card.appendChild(tf);
     card.appendChild(sa);
 
     var t1 = makeTestButton('testAlarmBtn', 'تجربة المنبه الأول', 'first');
