@@ -3,7 +3,7 @@
   var $ = function(id){ return document.getElementById(id); };
   var fontStyle=document.createElement("style");
   fontStyle.textContent='@font-face{font-family:"KFGQPCHafs";src:url("./fonts/UthmanicHafs-v-3.0.ttf") format("truetype");font-display:swap}'+
-    '@font-face{font-family:"KFGQPCWarsh";src:url("./fonts/UthmanicWarsh-v-3.0.ttf") format("truetype");font-display:swap}';
+    '@font-face{font-family:"KFGQPCWarsh";src:url("./fonts/UthmanicWarsh-v-3.0-dots.ttf") format("truetype");font-display:swap}';
   var EDS = {
     hafs:{name:"حفص عن عاصم", eyebrow:"مصحف رواية حفص", font:"KFGQPCHafs", total:6236,
       data:"./data/quran-hafs-rasm_uthmani-rasm_imlai.json", div:"./data/quran-hafs-divisions.json",
