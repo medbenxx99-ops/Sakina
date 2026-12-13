@@ -4,7 +4,8 @@ const SVG = {
   Dhuhr:'<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="5.5"/><path d="M16 4v4M16 24v4M4 16h4M24 16h4M7.5 7.5l2.8 2.8M21.7 21.7l2.8 2.8M7.5 24.5l2.8-2.8M21.7 10.3l2.8-2.8"/></svg>',
   Asr:'<svg viewBox="0 0 32 32"><path d="M5 25h22M9 25a7 7 0 0 1 14 0M16 6v4M5.5 15l3 1.5M26.5 15l-3 1.5M10 9.5l2 2.5M22 9.5 20 12"/></svg>',
   Maghrib:'<svg viewBox="0 0 32 32"><path d="M4 25h24M8 25a8 8 0 0 1 16 0M12 8l4 4 4-4M16 12V5"/></svg>',
-  Isha:'<svg viewBox="0 0 32 32"><path d="M23 19.5A9.5 9.5 0 0 1 12.5 9 9.5 9.5 0 1 0 23 19.5z"/></svg>'
+  Isha:'<svg viewBox="0 0 32 32"><path d="M23 19.5A9.5 9.5 0 0 1 12.5 9 9.5 9.5 0 1 0 23 19.5z"/></svg>',
+  Sunrise:'<svg viewBox="0 0 32 32"><path d="M4 25h24M9 25a7 7 0 0 1 14 0M16 6v8M12.5 9.5 16 6l3.5 3.5M5.5 15l2.5 2.5M26.5 15 24 17.5"/></svg>'
 };
 const prayerNames = [
   {key:"Fajr",name:"الفجر"},
@@ -13,6 +14,8 @@ const prayerNames = [
   {key:"Maghrib",name:"المغرب"},
   {key:"Isha",name:"العشاء"}
 ];
+// للعرض فقط: الشروق ليس صلاة، فلا يدخل في العد التنازلي ولا في «القادمة»
+const timeItems = [prayerNames[0],{key:"Sunrise",name:"الشروق"},...prayerNames.slice(1)];
 const defaults = {city:"Blida",country:"Algeria",label:"البليدة، الجزائر",lat:36.47,lon:2.83,tz:"Africa/Algiers",wilaya:"09",lead:10,fajrEnabled:true,onboarded:false,method:"3"};
 let settings = {...defaults};
 let timings = null;
@@ -114,14 +117,14 @@ function nextKeyNow(){
 function renderPrayerTimes(){
   const nextKey = nextKeyNow();
   renderedNext = nextKey;
-  $("prayerList").innerHTML = prayerNames.map(p=>{
+  $("prayerList").innerHTML = timeItems.filter(p=>timings[p.key]).map(p=>{
     const isNext = p.key===nextKey;
     return `<div class="prayer-row ${isNext?"next":""}">
       <div class="prayer-name"><span class="prayer-symbol">${SVG[p.key]}</span>${p.name}${isNext?' <span class="pill">القادمة</span>':""}</div>
       <time class="prayer-time">${formatTime(timings[p.key])}</time>
     </div>`;
   }).join("");
-  $("homeTimes").innerHTML = prayerNames.map(p=>`<div class="time-chip ${p.key===nextKey?"active":""}">
+  $("homeTimes").innerHTML = timeItems.filter(p=>timings[p.key]).map(p=>`<div class="time-chip ${p.key===nextKey?"active":""}">
       <span class="tc-ic">${SVG[p.key]}</span><span class="tc-name">${p.name}</span><b>${formatTime(timings[p.key])}</b></div>`).join("");
 }
 function pad2(n){ return String(n).padStart(2,"0"); }
