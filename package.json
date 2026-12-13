@@ -1,6 +1,6 @@
 {
   "name": "sakina-prayer-alarm",
-  "version": "1.0.43",
+  "version": "1.0.44",
   "private": true,
   "dependencies": {
     "@capacitor/android": "^6.1.2",

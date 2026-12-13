@@ -118,6 +118,55 @@ public class SakinaAlarmPlugin extends Plugin {
     call.resolve(ret);
   }
 
+  /** Morning/evening adhkar reminder bubble: stores the reminder times and arms the next one. */
+  @PluginMethod
+  public void adhkarBubbleSchedule(PluginCall call) {
+    try {
+      Context c = getContext();
+      JSArray items = call.getArray("items");
+      if (items == null) items = new JSArray();
+      AdhkarBubbleScheduler.replaceAll(c, items);
+      JSObject ret = new JSObject();
+      ret.put("count", items.length());
+      ret.put("allowed", DhikrReceiver.canOverlay(c));
+      call.resolve(ret);
+    } catch (Exception e) {
+      call.reject(String.valueOf(e.getMessage()));
+    }
+  }
+
+  /** Shows the adhkar reminder bubble right now ("morning" or "evening"), so the user can try it. */
+  @PluginMethod
+  public void adhkarBubbleTest(PluginCall call) {
+    try {
+      Context c = getContext();
+      JSObject r = new JSObject();
+      if (!DhikrReceiver.canOverlay(c)) {
+        r.put("allowed", false);
+        call.resolve(r);
+        return;
+      }
+      String kind = "evening".equals(call.getString("kind", "morning")) ? "evening" : "morning";
+      AdhkarBubble.show(c.getApplicationContext(), kind);
+      r.put("allowed", true);
+      call.resolve(r);
+    } catch (Exception e) {
+      call.reject(String.valueOf(e.getMessage()));
+    }
+  }
+
+  /** The adhkar tab ("morning"/"evening") to open because the user tapped the bubble; empty if none. */
+  @PluginMethod
+  public void takePendingTab(PluginCall call) {
+    try {
+      JSObject r = new JSObject();
+      r.put("tab", AdhkarBubbleScheduler.takePendingTab(getContext()));
+      call.resolve(r);
+    } catch (Exception e) {
+      call.reject(String.valueOf(e.getMessage()));
+    }
+  }
+
   /** Floating dhikr bubble: saves the settings and (re)arms or cancels the repeating alarm. */
   @PluginMethod
   public void dhikrConfigure(PluginCall call) {

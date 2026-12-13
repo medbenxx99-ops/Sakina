@@ -23,18 +23,18 @@ import android.widget.TextView;
  * Tap or swipe it to dismiss. Only the bubble itself takes touches; the rest of the screen is untouched.
  */
 final class DhikrOverlay {
-  private static final int NAVY = Color.parseColor("#17253A");
-  private static final int GOLD = Color.parseColor("#D8B66A");
-  private static final int GOLD_LIGHT = Color.parseColor("#F0D99A");
+  static final int NAVY = Color.parseColor("#17253A");
+  static final int GOLD = Color.parseColor("#D8B66A");
+  static final int GOLD_LIGHT = Color.parseColor("#F0D99A");
 
   private DhikrOverlay() {}
 
-  private static int dp(Context c, float v) {
+  static int dp(Context c, float v) {
     return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, c.getResources().getDisplayMetrics()));
   }
 
   /** Crescent moon with a small star, drawn with Canvas (no fonts or image files needed). */
-  private static final class MoonView extends View {
+  static final class MoonView extends View {
     private final Paint gold = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint navy = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path star = new Path();

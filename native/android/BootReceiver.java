@@ -16,5 +16,9 @@ public class BootReceiver extends BroadcastReceiver {
       DhikrScheduler.schedule(context);
     } catch (Exception ignored) {
     }
+    try {
+      AdhkarBubbleScheduler.armNext(context);
+    } catch (Exception ignored) {
+    }
   }
 }

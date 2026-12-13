@@ -40,6 +40,8 @@ components = '''
 
         <receiver android:name=".DhikrReceiver" android:exported="false" />
 
+        <receiver android:name=".AdhkarBubbleReceiver" android:exported="false" />
+
         <receiver android:name=".BootReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

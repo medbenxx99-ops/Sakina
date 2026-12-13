@@ -45,6 +45,28 @@
   }
   function saveNative(n) { try { localStorage.setItem('sakina-native2', JSON.stringify(n)); } catch (e) {} }
 
+  // فقاعة تذكير الأذكار: الصباح عند الشروق، والمساء بعد العصر بهذا العدد من الدقائق
+  // (المفاتيح تحفظها adhkar-bubble.js)
+  var EVENING_BUBBLE_DELAY_MIN = 20;
+  function getBubble() {
+    var b = { morning: true, evening: true };
+    try {
+      var j = JSON.parse(localStorage.getItem('sakina-adhkar-bubble') || '{}');
+      if (typeof j.morning === 'boolean') b.morning = j.morning;
+      if (typeof j.evening === 'boolean') b.evening = j.evening;
+    } catch (e) {}
+    return b;
+  }
+  function clockMs(d, g, name, addMin) {
+    var m = String(d.timings[name]).match(/(\d{1,2}):(\d{2})/);
+    if (!m) return null;
+    return new Date(+g[2], +g[1] - 1, +g[0], +m[1], +m[2], 0).getTime() + (addMin || 0) * 60000;
+  }
+  function sendBubbles(items) {
+    // الإضافة قد لا تدعم الدالة في نسخة قديمة؛ لا نُفشل جدولة المنبه بسببها
+    try { return P.adhkarBubbleSchedule({ items: items }).catch(function () {}); } catch (e) { return Promise.resolve(); }
+  }
+
   function methodId(s) { return Number(s.method) === 19 ? 19 : 3; } // نفس app.js
   function calendarUrl(s, y, m) {
     var METHOD = methodId(s);
@@ -75,9 +97,13 @@
     var now = new Date();
     var next = new Date(now.getFullYear(), now.getMonth() + 1, 1);
     var anyAdhan = PRAYERS.some(function (p) { return nat.adhan[p[0]]; });
+    var bub = getBubble();
     var work;
-    if (!s.fajrEnabled && !anyAdhan) {
-      work = P.schedule({ alarms: [], volume: nat.volume, adhanVolume: nat.adhanVol, adhanSound: nat.adhanSound, adhanScreen: nat.adhanScreen });
+    if (!s.fajrEnabled && !anyAdhan && !bub.morning && !bub.evening) {
+      work = Promise.all([
+        P.schedule({ alarms: [], volume: nat.volume, adhanVolume: nat.adhanVol, adhanSound: nat.adhanSound, adhanScreen: nat.adhanScreen }),
+        sendBubbles([])
+      ]);
     } else {
       work = Promise.all([
         getMonth(s, now.getFullYear(), now.getMonth() + 1),
@@ -86,8 +112,14 @@
         var all = res[0].concat(res[1]);
         var limit = new Date(now.getTime() + DAYS_AHEAD * 86400000);
         var alarms = [];
+        var bubbles = [];
         all.forEach(function (d) {
           var g = d.date.gregorian.date.split('-'); // DD-MM-YYYY
+          // فقاعة الأذكار: الصباح عند الشروق، والمساء بعد العصر
+          var srAt = bub.morning ? clockMs(d, g, 'Sunrise', 0) : null;
+          if (srAt && srAt > now.getTime() && srAt <= limit.getTime()) bubbles.push({ at: srAt, kind: 'morning' });
+          var evAt = bub.evening ? clockMs(d, g, 'Asr', EVENING_BUBBLE_DELAY_MIN) : null;
+          if (evAt && evAt > now.getTime() && evAt <= limit.getTime()) bubbles.push({ at: evAt, kind: 'evening' });
           var t = String(d.timings.Fajr).match(/(\d{1,2}):(\d{2})/);
           if (!t) return;
           var id = +g[2] * 10000 + (+g[1]) * 100 + (+g[0]);
@@ -108,7 +140,10 @@
             }
           });
         });
-        return P.schedule({ alarms: alarms, volume: nat.volume, adhanVolume: nat.adhanVol, adhanSound: nat.adhanSound, adhanScreen: nat.adhanScreen });
+        return Promise.all([
+          P.schedule({ alarms: alarms, volume: nat.volume, adhanVolume: nat.adhanVol, adhanSound: nat.adhanSound, adhanScreen: nat.adhanScreen }),
+          sendBubbles(bubbles)
+        ]);
       });
     }
     work.catch(function (e) { console.warn('Sakina alarm error', e); }).then(function () {
