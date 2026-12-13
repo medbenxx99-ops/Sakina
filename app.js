@@ -20,6 +20,7 @@ let deferredInstallPrompt = null;
 let activeTab = "morning";
 
 try { settings = {...defaults,...JSON.parse(localStorage.getItem("sakina-settings")||"{}")}; } catch {}
+if(![5,10,15,20].includes(Number(settings.lead))) settings.lead = 10; // خيار 30 دقيقة أُلغي
 $("leadMinutes").value = String(settings.lead);
 $("fajrAlarmToggle").checked = settings.fajrEnabled;
 

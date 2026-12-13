@@ -8,7 +8,7 @@
   if (!P) { console.warn('SakinaAlarm plugin missing'); return; }
 
   var DAYS_AHEAD = 30;
-  var FINAL_OFFSET = 100000000; // id التنبيه الأخير = id الأول + هذا
+  var LEAD_OPTIONS = [5, 10, 15, 20]; // الدقائق المسموحة للنداء الأول قبل أذان الفجر
   var LEVELS = { low: 'منخفض', mid: 'متوسط', high: 'عالٍ' };
   var ADHAN_OFFSET = 300000000; // id الأذان = 300000000 + (yyyymmdd-20000000)*10 + رقم الصلاة
   var PRAYERS = [['Fajr', 'الفجر', 1], ['Dhuhr', 'الظهر', 2], ['Asr', 'العصر', 3], ['Maghrib', 'المغرب', 4], ['Isha', 'العشاء', 5]];
@@ -21,6 +21,7 @@
       for (var k in j) s[k] = j[k];
     } catch (e) {}
     s.lead = Number(s.lead) || 0;
+    if (LEAD_OPTIONS.indexOf(s.lead) < 0) s.lead = 10; // قيمة قديمة (مثل 30) خارج الخيارات الجديدة
     return s;
   }
 
@@ -29,12 +30,11 @@
   var FAJR_SOUND = 'adhan_fajr';
   var SOUNDS = [['adhan', 'الأذان الافتراضي'], ['adhan_blidi', 'أذان البليدي'], ['adhan_zaylai', 'أذان عبدالله الزيلعي']];
   function validSound(v) { return SOUNDS.some(function (s) { return s[0] === v; }); }
-  // إعدادات المنبه الأصلي: بعد كم دقيقة التنبيه الأخير، ومستوى الصوت
+  // إعدادات المنبه الأصلي: مستوى الصوت والأذان
   function getNative() {
-    var n = { gap: 10, volume: 'high', adhanVol: 'mid', adhanSound: 'adhan', adhanScreen: true, adhan: { Fajr: false, Dhuhr: true, Asr: true, Maghrib: true, Isha: true } };
+    var n = { volume: 'high', adhanVol: 'mid', adhanSound: 'adhan', adhanScreen: true, adhan: { Fajr: true, Dhuhr: true, Asr: true, Maghrib: true, Isha: true } };
     try {
       var j = JSON.parse(localStorage.getItem('sakina-native2') || '{}');
-      if (j.gap === 5 || j.gap === 10) n.gap = j.gap;
       if (LEVELS[j.volume]) n.volume = j.volume;
       if (LEVELS[j.adhanVol]) n.adhanVol = j.adhanVol;
       if (validSound(j.adhanSound)) n.adhanSound = j.adhanSound;
@@ -92,13 +92,10 @@
           if (!t) return;
           var id = +g[2] * 10000 + (+g[1]) * 100 + (+g[0]);
           var adhan = new Date(+g[2], +g[1] - 1, +g[0], +t[1], +t[2], 0);
+          // النداء الأول قبل أذان الفجر بـ lead دقيقة (5/10/15/20)، ثم الأذان في وقته
           var firstAt = new Date(adhan.getTime() - s.lead * 60000);
-          var finalAt = new Date(firstAt.getTime() + nat.gap * 60000);
           if (s.fajrEnabled && firstAt > now && firstAt <= limit) {
-            alarms.push({ id: id, at: firstAt.getTime(), kind: 'first', finalAt: finalAt.getTime(), adhanAt: adhan.getTime() });
-          }
-          if (s.fajrEnabled && finalAt > now && finalAt <= limit) {
-            alarms.push({ id: id + FINAL_OFFSET, at: finalAt.getTime(), kind: 'final', finalAt: finalAt.getTime(), adhanAt: adhan.getTime() });
+            alarms.push({ id: id, at: firstAt.getTime(), kind: 'first', finalAt: adhan.getTime(), adhanAt: adhan.getTime() });
           }
           // الأذان لكل صلاة مفعّلة
           PRAYERS.forEach(function (p) {
@@ -106,10 +103,6 @@
             var pt = String(d.timings[p[0]]).match(/(\d{1,2}):(\d{2})/);
             if (!pt) return;
             var at = new Date(+g[2], +g[1] - 1, +g[0], +pt[1], +pt[2], 0).getTime();
-            // أذان الفجر: لا يتداخل مع المنبه، فيؤخَّر ما بعد التنبيه الأخير إن لزم
-            if (p[0] === 'Fajr' && s.fajrEnabled && at > finalAt.getTime() - 60000 && at < finalAt.getTime() + 180000) {
-              at = finalAt.getTime() + 180000;
-            }
             if (at > now.getTime() && at <= limit.getTime()) {
               alarms.push({ id: ADHAN_OFFSET + (id - 20000000) * 10 + p[2], at: at, kind: 'adhan', label: p[1], sound: p[0] === 'Fajr' ? FAJR_SOUND : nat.adhanSound });
             }
@@ -170,10 +163,6 @@
     var notice = document.querySelector('.notice');
     if (notice) notice.hidden = true;
 
-    addRow(card, 'التنبيه الأخير (وقت الصلاة)', 'يرن بعد المنبه الأول حتى لو أوقفته؛ بلا غفوة',
-      makeSelect('finalGap', [[5, 'بعد 5 دقائق'], [10, 'بعد 10 دقائق']], nat.gap, function (v) {
-        var n = getNative(); n.gap = Number(v); saveNative(n); schedule();
-      }));
     addRow(card, 'مستوى صوت المنبه', 'يعمل على قناة صوت المنبه في هاتفك',
       makeSelect('alarmVolume', [['low', LEVELS.low], ['mid', LEVELS.mid], ['high', LEVELS.high]], nat.volume, function (v) {
         var n = getNative(); n.volume = v; saveNative(n); schedule();
@@ -187,7 +176,7 @@
     PRAYERS.forEach(function (p) {
       var row = document.createElement('div');
       row.className = 'setting-row';
-      var hint = p[0] === 'Fajr' ? 'مطفأ افتراضياً؛ المنبه يؤدي الغرض' : '';
+      var hint = p[0] === 'Fajr' ? 'يرن في وقت الأذان بعد النداء الأول' : '';
       row.innerHTML = '<div><b>أذان ' + p[1] + '</b>' + (hint ? '<small>' + hint + '</small>' : '') + '</div>' +
         '<label class="switch"><input id="adhan' + p[0] + '" type="checkbox"><span></span></label>';
       card.insertBefore(row, document.getElementById('saveSettingsBtn') || null);
@@ -246,11 +235,8 @@
     card.appendChild(tf);
     card.appendChild(sa);
 
-    var t1 = makeTestButton('testAlarmBtn', 'تجربة المنبه الأول', 'first');
-    var t2 = makeTestButton('testFinalBtn', 'تجربة التنبيه الأخير', 'final');
-    t2.style.marginTop = '8px';
+    var t1 = makeTestButton('testAlarmBtn', 'تجربة النداء الأول', 'first');
     card.appendChild(t1);
-    card.appendChild(t2);
   }
 
   function cleanLegacy() {
@@ -267,6 +253,13 @@
   }
 
   function init() {
+    // مرة واحدة: أذان الفجر صار يرن بعد النداء الأول، فنفعّله حتى لو كان مطفأً في نسخة سابقة
+    try {
+      if (localStorage.getItem('sakina-fajr-adhan-v1') !== '1') {
+        var mig = getNative(); mig.adhan.Fajr = true; saveNative(mig);
+        localStorage.setItem('sakina-fajr-adhan-v1', '1');
+      }
+    } catch (e) {}
     addNativeUI();
     var perms = LN ? LN.requestPermissions() : Promise.resolve();
     perms.catch(function () {}).then(function () {

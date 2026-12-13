@@ -1,2 +1,2 @@
-window.SAKINA_VERSION = 40;
-window.SAKINA_VERSION_NAME = "1.0.40";
+window.SAKINA_VERSION = 41;
+window.SAKINA_VERSION_NAME = "1.0.41";
