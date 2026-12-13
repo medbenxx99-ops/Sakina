@@ -250,3 +250,6 @@ svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-l
 
 /* ستة عناصر في الرئيسية (مع الشروق) */
 .time-chips.six{gap:5px}.time-chips.six .tc-name{font-size:12px}.time-chips.six b{font-size:13px}.time-chips.six .tc-ic svg{width:24px;height:24px}
+
+/* بطاقة أقرب مسجد: عرض كامل تحت البطاقات الثلاث */
+a.quick{text-decoration:none}.mosque-quick{grid-column:1/-1;flex-direction:row;justify-content:center;gap:12px;padding:12px 40px}.mosque-quick .q-ic{font-size:30px}.mosque-quick b{font-size:15px}
