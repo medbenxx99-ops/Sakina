@@ -6,24 +6,28 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
 import android.graphics.PixelFormat;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.DisplayMetrics;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
 /**
- * Morning / evening adhkar reminder: a small night-style bubble over other apps (like a chat head).
- * Tap it to open the adhkar, drag it to move it, press the X to remove it.
+ * Morning / evening adhkar reminder: a small round bubble (like a chat head) in the top-right corner
+ * over other apps. Tap it to open the adhkar, drag it to move it, press the X badge to remove it.
  * It also disappears by itself after 10 minutes. Without the "display over other apps"
  * permission a quiet notification (that also times out) is shown instead.
  */
@@ -72,9 +76,10 @@ final class AdhkarBubble {
         type,
         WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
         PixelFormat.TRANSLUCENT);
-    lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL; // x is the offset from the centre: no RTL ambiguity
-    lp.x = 0;
-    lp.y = DhikrOverlay.dp(c, 110);
+    // top-right corner; x is the distance from the right edge, y the distance from the top
+    lp.gravity = Gravity.TOP | Gravity.RIGHT;
+    lp.x = DhikrOverlay.dp(c, 4);
+    lp.y = DhikrOverlay.dp(c, 56);
 
     final View bubble = build(c, kind, wm, lp);
     bubble.setAlpha(0f);
@@ -95,53 +100,82 @@ final class AdhkarBubble {
     H.postDelayed(currentTimeout, LIFETIME_MS);
   }
 
+  /** Small sun for the morning adhkar (gold disc with rays), drawn with Canvas. */
+  private static final class SunView extends View {
+    private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    SunView(Context c) {
+      super(c);
+      p.setColor(DhikrOverlay.GOLD_LIGHT);
+    }
+
+    @Override
+    protected void onDraw(Canvas cv) {
+      float w = getWidth();
+      float h = getHeight();
+      float cx = w / 2f;
+      float cy = h / 2f;
+      float r = Math.min(w, h) * 0.24f;
+      p.setStyle(Paint.Style.FILL);
+      cv.drawCircle(cx, cy, r, p);
+      p.setStyle(Paint.Style.STROKE);
+      p.setStrokeCap(Paint.Cap.ROUND);
+      p.setStrokeWidth(Math.max(2f, w * 0.07f));
+      float in = r * 1.55f;
+      float out = Math.min(w, h) * 0.46f;
+      for (int i = 0; i < 8; i++) {
+        double a = Math.PI / 4 * i;
+        cv.drawLine(cx + (float) Math.cos(a) * in, cy + (float) Math.sin(a) * in,
+            cx + (float) Math.cos(a) * out, cy + (float) Math.sin(a) * out, p);
+      }
+    }
+  }
+
+  /** Small round bubble: sun (morning) or moon (evening) with its name; a small X badge on its corner. */
   private static View build(final Context c, final String kind, final WindowManager wm,
       final WindowManager.LayoutParams lp) {
-    LinearLayout box = new LinearLayout(c);
-    box.setOrientation(LinearLayout.HORIZONTAL);
-    box.setGravity(Gravity.CENTER_VERTICAL);
-    box.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-    // left, top, right, bottom: the moon is on the right, the X button on the left
-    box.setPadding(DhikrOverlay.dp(c, 8), DhikrOverlay.dp(c, 8), DhikrOverlay.dp(c, 16), DhikrOverlay.dp(c, 8));
+    final boolean evening = "evening".equals(kind);
+    final int circle = DhikrOverlay.dp(c, 58);
+    final int pad = DhikrOverlay.dp(c, 9); // room for the X badge that overlaps the corner
 
+    FrameLayout root = new FrameLayout(c);
+    root.setPadding(pad, pad, pad, pad);
+
+    LinearLayout disc = new LinearLayout(c);
+    disc.setOrientation(LinearLayout.VERTICAL);
+    disc.setGravity(Gravity.CENTER);
     GradientDrawable bg = new GradientDrawable();
+    bg.setShape(GradientDrawable.OVAL);
     bg.setColor(DhikrOverlay.NAVY);
-    bg.setCornerRadius(DhikrOverlay.dp(c, 30));
-    bg.setStroke(Math.max(2, DhikrOverlay.dp(c, 1.5f)), DhikrOverlay.GOLD);
-    box.setBackground(bg);
+    bg.setStroke(Math.max(2, DhikrOverlay.dp(c, 2)), DhikrOverlay.GOLD);
+    disc.setBackground(bg);
+    if (Build.VERSION.SDK_INT >= 21) disc.setElevation(DhikrOverlay.dp(c, 6));
 
-    DhikrOverlay.MoonView moon = new DhikrOverlay.MoonView(c);
-    LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(DhikrOverlay.dp(c, 26), DhikrOverlay.dp(c, 26));
-    mp.setMarginEnd(DhikrOverlay.dp(c, 10));
-    box.addView(moon, mp);
-
-    LinearLayout texts = new LinearLayout(c);
-    texts.setOrientation(LinearLayout.VERTICAL);
-    TextView t1 = new TextView(c);
-    t1.setText(title(kind));
-    t1.setTextColor(DhikrOverlay.GOLD_LIGHT);
-    t1.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
-    t1.setTypeface(Typeface.DEFAULT_BOLD);
-    texts.addView(t1);
-    TextView t2 = new TextView(c);
-    t2.setText("اضغط لقراءتها");
-    t2.setTextColor(Color.parseColor("#B8C2D3"));
-    t2.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-    texts.addView(t2);
-    box.addView(texts, new LinearLayout.LayoutParams(
+    View icon = evening ? new DhikrOverlay.MoonView(c) : new SunView(c);
+    disc.addView(icon, new LinearLayout.LayoutParams(DhikrOverlay.dp(c, 26), DhikrOverlay.dp(c, 26)));
+    TextView label = new TextView(c);
+    label.setText(evening ? "المساء" : "الصباح");
+    label.setTextColor(DhikrOverlay.GOLD_LIGHT);
+    label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+    label.setTypeface(Typeface.DEFAULT_BOLD);
+    label.setGravity(Gravity.CENTER);
+    disc.addView(label, new LinearLayout.LayoutParams(
         LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+    root.addView(disc, new FrameLayout.LayoutParams(circle, circle));
 
     TextView x = new TextView(c);
-    x.setText("×");
+    x.setText("\u00D7");
     x.setContentDescription("إغلاق");
-    x.setTextColor(DhikrOverlay.GOLD_LIGHT);
-    x.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
+    x.setTextColor(Color.WHITE);
+    x.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
     x.setTypeface(Typeface.DEFAULT_BOLD);
     x.setGravity(Gravity.CENTER);
     GradientDrawable xbg = new GradientDrawable();
     xbg.setShape(GradientDrawable.OVAL);
-    xbg.setColor(Color.parseColor("#33D8B66A"));
+    xbg.setColor(Color.parseColor("#C0392B"));
+    xbg.setStroke(Math.max(1, DhikrOverlay.dp(c, 1.5f)), Color.WHITE);
     x.setBackground(xbg);
+    if (Build.VERSION.SDK_INT >= 21) x.setElevation(DhikrOverlay.dp(c, 8));
     x.setClickable(true);
     x.setOnClickListener(new View.OnClickListener() {
       @Override
@@ -149,12 +183,14 @@ final class AdhkarBubble {
         dismiss(true);
       }
     });
-    LinearLayout.LayoutParams xp = new LinearLayout.LayoutParams(DhikrOverlay.dp(c, 34), DhikrOverlay.dp(c, 34));
-    xp.setMarginStart(DhikrOverlay.dp(c, 12));
-    box.addView(x, xp);
+    FrameLayout.LayoutParams xp = new FrameLayout.LayoutParams(DhikrOverlay.dp(c, 22), DhikrOverlay.dp(c, 22));
+    xp.gravity = Gravity.TOP | Gravity.LEFT;
+    root.addView(x, xp);
 
     final int slop = DhikrOverlay.dp(c, 8);
-    box.setOnTouchListener(new View.OnTouchListener() {
+    final int total = circle + pad * 2;
+    final DisplayMetrics dm = c.getResources().getDisplayMetrics();
+    root.setOnTouchListener(new View.OnTouchListener() {
       private float downX;
       private float downY;
       private int startX;
@@ -176,8 +212,9 @@ final class AdhkarBubble {
             float dy = e.getRawY() - downY;
             if (!moved && Math.abs(dx) < slop && Math.abs(dy) < slop) return true;
             moved = true;
-            lp.x = startX + Math.round(dx);
-            lp.y = Math.max(0, startY + Math.round(dy));
+            // gravity is RIGHT: moving the finger right lowers x
+            lp.x = Math.max(0, Math.min(dm.widthPixels - total, startX - Math.round(dx)));
+            lp.y = Math.max(0, Math.min(dm.heightPixels - total, startY + Math.round(dy)));
             try {
               wm.updateViewLayout(v, lp);
             } catch (Exception ignored) {
@@ -195,7 +232,7 @@ final class AdhkarBubble {
         }
       }
     });
-    return box;
+    return root;
   }
 
   /** Removes the bubble (with a short fade) and cancels its 10-minute timer. */
