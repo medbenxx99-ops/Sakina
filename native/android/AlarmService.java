@@ -17,6 +17,7 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.os.SystemClock;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 
@@ -28,8 +29,16 @@ public class AlarmService extends Service {
   static final int NOTIF_ID = 7731;
   private static final long MAX_RING_MS = 150000L;
   private static final long MAX_ADHAN_MS = 8 * 60 * 1000L;
+  /** The adhan fades in over this long so it never blasts into someone's ear. */
+  private static final long ADHAN_FADE_MS = 4000L;
+  private static final float ADHAN_START_VOL = 0.08f;
+  /** How often the adhan checks (and fades in) while it plays. */
+  private static final long ADHAN_WATCH_MS = 200L;
+  /** When the user is on a call: how long the silent notification stays up before the service ends. */
+  private static final long IN_CALL_NOTICE_MS = 10000L;
   /** Adhan file (res/raw) for the alarm being played; empty = the saved choice. */
   private String adhanSoundName = "";
+  private long adhanStartedAt = 0L;
 
   private MediaPlayer player;
   private Vibrator vibrator;
@@ -37,6 +46,33 @@ public class AlarmService extends Service {
   private AudioManager audio;
   private int savedVolume = -1;
   private final Handler handler = new Handler(Looper.getMainLooper());
+  /**
+   * While the adhan plays: fades the volume in, and stops the adhan at once if a call
+   * starts (an incoming call ringing, or the user picking up) so it never plays in their ear.
+   */
+  private final Runnable adhanWatch = new Runnable() {
+    @Override
+    public void run() {
+      if (player == null) return;
+      if (isCallActive()) {
+        handler.removeCallbacks(timeout);
+        silence();
+        closeAdhanScreen();
+        stopForeground(true);
+        stopSelf();
+        return;
+      }
+      long elapsed = SystemClock.elapsedRealtime() - adhanStartedAt;
+      float f = elapsed >= ADHAN_FADE_MS
+          ? 1f
+          : ADHAN_START_VOL + (1f - ADHAN_START_VOL) * (elapsed / (float) ADHAN_FADE_MS);
+      try {
+        player.setVolume(f, f);
+      } catch (Exception ignored) {
+      }
+      handler.postDelayed(this, elapsed >= ADHAN_FADE_MS ? 500L : ADHAN_WATCH_MS);
+    }
+  };
   private final Runnable timeout = new Runnable() {
     @Override
     public void run() {
@@ -75,6 +111,8 @@ public class AlarmService extends Service {
     adhanSoundName = snd == null ? "" : snd;
     boolean isAdhan = "adhan".equals(kind);
     boolean isFinal = "final".equals(kind);
+    // On a call (or a call is ringing): no adhan sound, no full screen; just a quiet notification.
+    boolean inCall = isAdhan && isCallActive();
 
     createChannels();
 
@@ -100,13 +138,17 @@ public class AlarmService extends Service {
           : new Notification.Builder(this);
       b.setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
           .setContentTitle(getString(R.string.sk_adhan_title, label))
-          .setContentText(getString(R.string.sk_adhan_text))
+          .setContentText(getString(inCall ? R.string.sk_adhan_in_call : R.string.sk_adhan_text))
           .setCategory(Notification.CATEGORY_ALARM)
           .setVisibility(Notification.VISIBILITY_PUBLIC)
-          .setOngoing(true)
-          .setContentIntent(uiPi)
-          .addAction(0, getString(R.string.sk_stop_adhan), stopPi);
-      if (AlarmScheduler.getAdhanScreen(this)) b.setFullScreenIntent(uiPi, true);
+          .setContentIntent(uiPi);
+      if (inCall) {
+        // Nothing is playing, so the notification can be dismissed freely.
+        b.setOngoing(false).setAutoCancel(true);
+      } else {
+        b.setOngoing(true).addAction(0, getString(R.string.sk_stop_adhan), stopPi);
+        if (AlarmScheduler.getAdhanScreen(this)) b.setFullScreenIntent(uiPi, true);
+      }
     } else {
       ui = new Intent(this, AlarmActivity.class);
       if (intent.getExtras() != null) ui.putExtras(intent.getExtras());
@@ -142,6 +184,13 @@ public class AlarmService extends Service {
     }
 
     silence();
+    if (inCall) {
+      // A short double pulse tells them it is prayer time without any sound in their ear.
+      vibrateOnce();
+      handler.removeCallbacks(timeout);
+      handler.postDelayed(timeout, IN_CALL_NOTICE_MS);
+      return START_NOT_STICKY;
+    }
     if (isAdhan) {
       startAdhan();
       if (AlarmScheduler.getAdhanScreen(this)) {
@@ -251,11 +300,46 @@ public class AlarmService extends Service {
             stopSelf();
           }
         });
+        // Start almost silent and ramp up (see adhanWatch) instead of blasting at full level.
+        player.setVolume(ADHAN_START_VOL, ADHAN_START_VOL);
+        adhanStartedAt = SystemClock.elapsedRealtime();
         player.start();
+        handler.removeCallbacks(adhanWatch);
+        handler.postDelayed(adhanWatch, ADHAN_WATCH_MS);
       } catch (Exception ignored) {
       }
     }
     acquireWakeLock(MAX_ADHAN_MS);
+  }
+
+  /** True while a phone/VoIP call is active or a call is ringing (no permission needed). */
+  private boolean isCallActive() {
+    try {
+      AudioManager am = audio != null ? audio : (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+      if (am == null) return false;
+      int mode = am.getMode();
+      return mode == AudioManager.MODE_IN_CALL
+          || mode == AudioManager.MODE_IN_COMMUNICATION
+          || mode == AudioManager.MODE_RINGTONE
+          || (Build.VERSION.SDK_INT >= 29 && mode == AudioManager.MODE_CALL_SCREENING);
+    } catch (Exception e) {
+      return false;
+    }
+  }
+
+  /** Two short pulses: the silent "it is prayer time" cue used while on a call. */
+  private void vibrateOnce() {
+    try {
+      Vibrator v = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+      if (v == null) return;
+      long[] pattern = {0, 250, 150, 250};
+      if (Build.VERSION.SDK_INT >= 26) {
+        v.vibrate(VibrationEffect.createWaveform(pattern, -1));
+      } else {
+        v.vibrate(pattern, -1);
+      }
+    } catch (Exception ignored) {
+    }
   }
 
   private void startRinging() {
@@ -304,6 +388,7 @@ public class AlarmService extends Service {
   }
 
   private void silence() {
+    handler.removeCallbacks(adhanWatch);
     if (player != null) {
       try {
         player.stop();
