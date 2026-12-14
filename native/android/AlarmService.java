@@ -47,17 +47,17 @@ public class AlarmService extends Service {
   private int savedVolume = -1;
   private final Handler handler = new Handler(Looper.getMainLooper());
   /**
-   * While the adhan plays: fades the volume in, and stops the adhan at once if a call
-   * starts (an incoming call ringing, or the user picking up) so it never plays in their ear.
+   * While the adhan or the Fajr alarm plays: fades the volume in, and stops it at once if a
+   * call starts (an incoming call ringing, or the user picking up) so it never plays in their ear.
    */
-  private final Runnable adhanWatch = new Runnable() {
+  private final Runnable soundWatch = new Runnable() {
     @Override
     public void run() {
       if (player == null) return;
       if (isCallActive()) {
         handler.removeCallbacks(timeout);
         silence();
-        closeAdhanScreen();
+        closeAlarmScreen();
         stopForeground(true);
         stopSelf();
         return;
@@ -111,8 +111,9 @@ public class AlarmService extends Service {
     adhanSoundName = snd == null ? "" : snd;
     boolean isAdhan = "adhan".equals(kind);
     boolean isFinal = "final".equals(kind);
-    // On a call (or a call is ringing): no adhan sound, no full screen; just a quiet notification.
-    boolean inCall = isAdhan && isCallActive();
+    // On a call (or a call is ringing): no sound, no full screen; just a quiet notification.
+    // Applies to the adhan and to the Fajr wake-up alarm alike.
+    boolean inCall = isCallActive();
 
     createChannels();
 
@@ -160,14 +161,19 @@ public class AlarmService extends Service {
           : new Notification.Builder(this);
       b.setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
           .setContentTitle(getString(isFinal ? R.string.sk_notif_title_final : R.string.sk_notif_title_first))
-          .setContentText(getString(isFinal ? R.string.sk_notif_text_final : R.string.sk_notif_text_first))
+          .setContentText(getString(inCall ? R.string.sk_fajr_in_call
+              : isFinal ? R.string.sk_notif_text_final : R.string.sk_notif_text_first))
           .setCategory(Notification.CATEGORY_ALARM)
           .setVisibility(Notification.VISIBILITY_PUBLIC)
-          .setOngoing(true)
-          .setAutoCancel(false)
-          .setContentIntent(uiPi)
-          .setFullScreenIntent(uiPi, true)
-          .addAction(0, getString(R.string.sk_stop_sound), stopPi);
+          .setContentIntent(uiPi);
+      if (inCall) {
+        // Nothing is playing, so the notification can be dismissed freely.
+        b.setOngoing(false).setAutoCancel(true);
+      } else {
+        b.setOngoing(true).setAutoCancel(false)
+            .setFullScreenIntent(uiPi, true)
+            .addAction(0, getString(R.string.sk_stop_sound), stopPi);
+      }
     }
     if (Build.VERSION.SDK_INT < 26) b.setPriority(isAdhan ? Notification.PRIORITY_DEFAULT : Notification.PRIORITY_MAX);
     Notification n = b.build();
@@ -185,7 +191,7 @@ public class AlarmService extends Service {
 
     silence();
     if (inCall) {
-      // A short double pulse tells them it is prayer time without any sound in their ear.
+      // A short double pulse tells them it is time without any sound in their ear.
       vibrateOnce();
       handler.removeCallbacks(timeout);
       handler.postDelayed(timeout, IN_CALL_NOTICE_MS);
@@ -239,6 +245,15 @@ public class AlarmService extends Service {
     try {
       AlarmActivity a = AlarmActivity.instance;
       if (a != null && a.isAdhan()) a.finishAndRemoveTask();
+    } catch (Exception ignored) {
+    }
+  }
+
+  /** Closes the alarm/adhan screen whatever it shows (used when a call starts). */
+  private void closeAlarmScreen() {
+    try {
+      AlarmActivity a = AlarmActivity.instance;
+      if (a != null) a.finishAndRemoveTask();
     } catch (Exception ignored) {
     }
   }
@@ -300,12 +315,12 @@ public class AlarmService extends Service {
             stopSelf();
           }
         });
-        // Start almost silent and ramp up (see adhanWatch) instead of blasting at full level.
+        // Start almost silent and ramp up (see soundWatch) instead of blasting at full level.
         player.setVolume(ADHAN_START_VOL, ADHAN_START_VOL);
         adhanStartedAt = SystemClock.elapsedRealtime();
         player.start();
-        handler.removeCallbacks(adhanWatch);
-        handler.postDelayed(adhanWatch, ADHAN_WATCH_MS);
+        handler.removeCallbacks(soundWatch);
+        handler.postDelayed(soundWatch, ADHAN_WATCH_MS);
       } catch (Exception ignored) {
       }
     }
@@ -366,7 +381,12 @@ public class AlarmService extends Service {
     if (player != null) {
       try {
         player.setLooping(true);
+        // Same gentle start as the adhan; soundWatch ramps it up and stops it if a call starts.
+        player.setVolume(ADHAN_START_VOL, ADHAN_START_VOL);
+        adhanStartedAt = SystemClock.elapsedRealtime();
         player.start();
+        handler.removeCallbacks(soundWatch);
+        handler.postDelayed(soundWatch, ADHAN_WATCH_MS);
       } catch (Exception ignored) {
       }
     }
@@ -388,7 +408,7 @@ public class AlarmService extends Service {
   }
 
   private void silence() {
-    handler.removeCallbacks(adhanWatch);
+    handler.removeCallbacks(soundWatch);
     if (player != null) {
       try {
         player.stop();
