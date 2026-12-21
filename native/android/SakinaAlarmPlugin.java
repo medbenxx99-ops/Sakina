@@ -1,5 +1,6 @@
 package com.sakina.prayeralarm;
 
+import android.app.Activity;
 import android.app.NotificationManager;
 import android.content.Context;
 import android.content.Intent;
@@ -7,11 +8,13 @@ import android.net.Uri;
 import org.json.JSONArray;
 import android.os.Build;
 import android.provider.Settings;
+import androidx.activity.result.ActivityResult;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
 @CapacitorPlugin(name = "SakinaAlarm")
@@ -33,6 +36,79 @@ public class SakinaAlarmPlugin extends Plugin {
       JSObject ret = new JSObject();
       ret.put("count", alarms.length());
       call.resolve(ret);
+    } catch (Exception e) {
+      call.reject(String.valueOf(e.getMessage()));
+    }
+  }
+
+  /** Lets the user pick an adhan audio file from the phone ("adhan" or "fajr" slot). */
+  @PluginMethod
+  public void pickAdhan(PluginCall call) {
+    try {
+      Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+      i.addCategory(Intent.CATEGORY_OPENABLE);
+      i.setType("audio/*");
+      startActivityForResult(call, i, "pickAdhanResult");
+    } catch (Exception e) {
+      call.reject("unreadable");
+    }
+  }
+
+  @ActivityCallback
+  private void pickAdhanResult(final PluginCall call, ActivityResult result) {
+    if (call == null) return;
+    Intent data = result.getData();
+    if (result.getResultCode() != Activity.RESULT_OK || data == null || data.getData() == null) {
+      call.reject("cancelled");
+      return;
+    }
+    final Uri uri = data.getData();
+    final String slot = CustomAdhan.cleanSlot(call.getString("slot", "adhan"));
+    final Context c = getContext().getApplicationContext();
+    new Thread(new Runnable() {
+      @Override
+      public void run() {
+        try {
+          CustomAdhan.Info info = CustomAdhan.save(c, uri, slot);
+          JSObject r = new JSObject();
+          r.put("name", info.name);
+          r.put("size", info.size);
+          r.put("durationMs", info.durationMs);
+          call.resolve(r);
+        } catch (CustomAdhan.Rejected e) {
+          call.reject(e.code);
+        } catch (Exception e) {
+          call.reject("unreadable");
+        }
+      }
+    }).start();
+  }
+
+  /** Which custom adhan files are saved (flat keys: adhanExists, adhanName, ... fajrExists, ...). */
+  @PluginMethod
+  public void customAdhanInfo(PluginCall call) {
+    try {
+      Context c = getContext();
+      JSObject r = new JSObject();
+      String[] slots = {CustomAdhan.SLOT_ADHAN, CustomAdhan.SLOT_FAJR};
+      for (String s : slots) {
+        CustomAdhan.Info i = CustomAdhan.info(c, s);
+        r.put(s + "Exists", i != null);
+        r.put(s + "Name", i == null ? "" : i.name);
+        r.put(s + "Size", i == null ? 0 : i.size);
+        r.put(s + "DurationMs", i == null ? 0 : i.durationMs);
+      }
+      call.resolve(r);
+    } catch (Exception e) {
+      call.reject(String.valueOf(e.getMessage()));
+    }
+  }
+
+  @PluginMethod
+  public void deleteCustomAdhan(PluginCall call) {
+    try {
+      CustomAdhan.delete(getContext(), call.getString("slot", "adhan"));
+      call.resolve();
     } catch (Exception e) {
       call.reject(String.valueOf(e.getMessage()));
     }

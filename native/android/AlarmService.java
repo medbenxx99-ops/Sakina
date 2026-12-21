@@ -295,12 +295,18 @@ public class AlarmService extends Service {
     applyStreamVolume(AlarmScheduler.getAdhanVolume(this));
     AudioAttributes attrs = alarmAttrs();
     String soundName = adhanSoundName.matches("[a-z0-9_]{1,40}") ? adhanSoundName : AlarmScheduler.getAdhanSound(this);
-    int res = getResources().getIdentifier(soundName, "raw", getPackageName());
-    if (res == 0) res = getResources().getIdentifier("adhan", "raw", getPackageName());
-    try {
-      if (res != 0) player = MediaPlayer.create(this, res, attrs, audio.generateAudioSessionId());
-    } catch (Exception e) {
-      player = null;
+    // A file the user picked from the phone; if it is missing, fall back to a bundled adhan.
+    player = CustomAdhan.createPlayer(this, soundName, attrs);
+    if (player == null) {
+      if (CustomAdhan.SOUND_FAJR.equals(soundName)) soundName = "adhan_fajr";
+      else if (CustomAdhan.SOUND_ADHAN.equals(soundName)) soundName = "adhan";
+      int res = getResources().getIdentifier(soundName, "raw", getPackageName());
+      if (res == 0) res = getResources().getIdentifier("adhan", "raw", getPackageName());
+      try {
+        if (res != 0) player = MediaPlayer.create(this, res, attrs, audio.generateAudioSessionId());
+      } catch (Exception e) {
+        player = null;
+      }
     }
     if (player != null) {
       try {

@@ -29,15 +29,40 @@
   // أذان الفجر له صوت خاص («الصلاة خير من النوم») ولا يُستعمل لغير الفجر
   var FAJR_SOUND = 'adhan_fajr';
   var SOUNDS = [['adhan', 'الأذان الافتراضي'], ['adhan_blidi', 'أذان البليدي'], ['adhan_zaylai', 'أذان عبدالله الزيلعي']];
-  function validSound(v) { return SOUNDS.some(function (s) { return s[0] === v; }); }
+  function validSound(v) { return v === 'custom' || SOUNDS.some(function (s) { return s[0] === v; }); }
+  function validFajrSound(v) { return v === FAJR_SOUND || v === 'custom_fajr'; }
+
+  // أذان اخترته من ملفات الهاتف (يُنسخ داخل التطبيق ولا يزيد حجم الـ APK). خانتان: العادي والفجر
+  var CUSTOM_ERR = {
+    too_large: 'الملف كبير؛ الحد الأقصى 8 ميغابايت',
+    too_long: 'الملف أطول من 8 دقائق',
+    not_audio: 'هذا الملف ليس صوتاً صالحاً',
+    unreadable: 'تعذرت قراءة الملف'
+  };
+  var customInfo = { adhan: null, fajr: null };
+  var customUi = { adhan: null, fajr: null };
+  function fmtCustom(i) {
+    var sec = Math.round((i.durationMs || 0) / 1000);
+    var t = Math.floor(sec / 60) + ':' + ('0' + (sec % 60)).slice(-2);
+    return (i.name || 'ملف صوتي') + ' · ' + (i.size / 1048576).toFixed(1) + ' MB · ' + t;
+  }
+  function loadCustomInfo() {
+    if (!P.customAdhanInfo) return Promise.resolve();
+    return P.customAdhanInfo().then(function (r) {
+      ['adhan', 'fajr'].forEach(function (k) {
+        customInfo[k] = r && r[k + 'Exists'] ? { name: r[k + 'Name'], size: r[k + 'Size'], durationMs: r[k + 'DurationMs'] } : null;
+      });
+    }).catch(function () {});
+  }
   // إعدادات المنبه الأصلي: مستوى الصوت والأذان
   function getNative() {
-    var n = { volume: 'high', adhanVol: 'mid', adhanSound: 'adhan', adhanScreen: true, adhan: { Fajr: true, Dhuhr: true, Asr: true, Maghrib: true, Isha: true } };
+    var n = { volume: 'high', adhanVol: 'mid', adhanSound: 'adhan', fajrSound: FAJR_SOUND, adhanScreen: true, adhan: { Fajr: true, Dhuhr: true, Asr: true, Maghrib: true, Isha: true } };
     try {
       var j = JSON.parse(localStorage.getItem('sakina-native2') || '{}');
       if (LEVELS[j.volume]) n.volume = j.volume;
       if (LEVELS[j.adhanVol]) n.adhanVol = j.adhanVol;
       if (validSound(j.adhanSound)) n.adhanSound = j.adhanSound;
+      if (validFajrSound(j.fajrSound)) n.fajrSound = j.fajrSound;
       if (typeof j.adhanScreen === 'boolean') n.adhanScreen = j.adhanScreen;
       if (j.adhan) for (var k in n.adhan) if (typeof j.adhan[k] === 'boolean') n.adhan[k] = j.adhan[k];
     } catch (e) {}
@@ -136,7 +161,7 @@
             if (!pt) return;
             var at = new Date(+g[2], +g[1] - 1, +g[0], +pt[1], +pt[2], 0).getTime();
             if (at > now.getTime() && at <= limit.getTime()) {
-              alarms.push({ id: ADHAN_OFFSET + (id - 20000000) * 10 + p[2], at: at, kind: 'adhan', label: p[1], sound: p[0] === 'Fajr' ? FAJR_SOUND : nat.adhanSound });
+              alarms.push({ id: ADHAN_OFFSET + (id - 20000000) * 10 + p[2], at: at, kind: 'adhan', label: p[1], sound: p[0] === 'Fajr' ? nat.fajrSound : nat.adhanSound });
             }
           });
         });
@@ -187,6 +212,76 @@
     return btn;
   }
 
+  function soundOptions(slot) {
+    var base = slot === 'fajr' ? [[FAJR_SOUND, 'أذان الفجر الافتراضي']] : SOUNDS;
+    var i = customInfo[slot];
+    return i ? base.concat([[slot === 'fajr' ? 'custom_fajr' : 'custom', 'ملفي: ' + (i.name || 'ملف صوتي')]]) : base;
+  }
+  function refillSelect(id, slot, key, def) {
+    var sel = document.getElementById(id);
+    if (!sel) return;
+    var n = getNative();
+    var cur = n[key];
+    var custom = slot === 'fajr' ? 'custom_fajr' : 'custom';
+    if (cur === custom && !customInfo[slot]) { cur = def; n[key] = def; saveNative(n); }
+    sel.innerHTML = '';
+    soundOptions(slot).forEach(function (o) {
+      var op = document.createElement('option');
+      op.value = o[0]; op.textContent = o[1];
+      if (o[0] === cur) op.selected = true;
+      sel.appendChild(op);
+    });
+  }
+  function refreshCustomUi(slot) {
+    var ui = customUi[slot], i = customInfo[slot];
+    if (ui) {
+      ui.info.textContent = i ? fmtCustom(i) : 'لا يوجد ملف';
+      ui.del.hidden = !i;
+      ui.pick.textContent = i ? 'تغيير' : 'اختيار ملف';
+    }
+    if (slot === 'fajr') refillSelect('fajrSound', 'fajr', 'fajrSound', FAJR_SOUND);
+    else refillSelect('adhanSound', 'adhan', 'adhanSound', 'adhan');
+  }
+  function addCustomRow(card, slot, title, hint) {
+    var row = document.createElement('div');
+    row.className = 'setting-row';
+    row.innerHTML = '<div><b>' + title + '</b><small>' + hint + '</small><small class="custom-info" dir="auto"></small></div>';
+    var box = document.createElement('div');
+    box.style.cssText = 'display:flex;gap:6px;flex:none';
+    var pick = document.createElement('button');
+    pick.className = 'small-btn';
+    var del = document.createElement('button');
+    del.className = 'small-btn';
+    del.textContent = 'حذف';
+    box.appendChild(pick); box.appendChild(del);
+    row.appendChild(box);
+    card.insertBefore(row, document.getElementById('saveSettingsBtn') || null);
+    var info = row.querySelector('.custom-info');
+    customUi[slot] = { info: info, pick: pick, del: del };
+    pick.addEventListener('click', function () {
+      P.pickAdhan({ slot: slot }).then(function (r) {
+        customInfo[slot] = { name: r.name, size: r.size, durationMs: r.durationMs };
+        var n = getNative();
+        if (slot === 'fajr') n.fajrSound = 'custom_fajr'; else n.adhanSound = 'custom';
+        saveNative(n);
+        refreshCustomUi(slot);
+        schedule();
+      }).catch(function (e) {
+        var m = String((e && e.message) || e || '');
+        if (m === 'cancelled') return;
+        info.textContent = CUSTOM_ERR[m] || CUSTOM_ERR.unreadable;
+      });
+    });
+    del.addEventListener('click', function () {
+      P.deleteCustomAdhan({ slot: slot }).then(function () {
+        customInfo[slot] = null;
+        refreshCustomUi(slot);
+        schedule();
+      }).catch(function () {});
+    });
+    refreshCustomUi(slot);
+  }
+
   function addNativeUI() {
     var card = document.querySelector('.settings-card');
     if (!card || document.getElementById('testAlarmBtn')) return;
@@ -222,9 +317,15 @@
       });
     });
     addRow(card, 'صوت أذان الظهر والعصر والمغرب والعشاء', 'اختر الأذان ثم اضغط «تجربة الأذان». أذان الفجر له صوت خاص',
-      makeSelect('adhanSound', SOUNDS, nat.adhanSound, function (v) {
+      makeSelect('adhanSound', soundOptions('adhan'), nat.adhanSound, function (v) {
         var n = getNative(); n.adhanSound = v; saveNative(n); schedule();
       }));
+    addCustomRow(card, 'adhan', 'ملف أذان من هاتفك', 'اختر ملف صوت (mp3 أو m4a...) من ذاكرة الهاتف، بحد أقصى 8 ميغابايت');
+    addRow(card, 'صوت أذان الفجر', 'الافتراضي: «الصلاة خير من النوم»',
+      makeSelect('fajrSound', soundOptions('fajr'), nat.fajrSound, function (v) {
+        var n = getNative(); n.fajrSound = v; saveNative(n); schedule();
+      }));
+    addCustomRow(card, 'fajr', 'ملف أذان فجر من هاتفك', 'ينسخ الملف داخل التطبيق ولا يزيد حجمه');
     addRow(card, 'مستوى صوت الأذان', 'يعمل على قناة صوت المنبه في هاتفك',
       makeSelect('adhanVolume', [['low', LEVELS.low], ['mid', LEVELS.mid], ['high', LEVELS.high]], nat.adhanVol, function (v) {
         var n = getNative(); n.adhanVol = v; saveNative(n); schedule();
@@ -255,7 +356,7 @@
     tf.style.marginTop = '8px';
     tf.textContent = 'تجربة أذان الفجر';
     tf.addEventListener('click', function () {
-      P.test({ kind: 'adhan', seconds: 3, label: 'الفجر', sound: FAJR_SOUND, adhanVolume: getNative().adhanVol, adhanScreen: getNative().adhanScreen }).then(function () {
+      P.test({ kind: 'adhan', seconds: 3, label: 'الفجر', sound: getNative().fajrSound, adhanVolume: getNative().adhanVol, adhanScreen: getNative().adhanScreen }).then(function () {
         tf.textContent = 'سيبدأ الأذان بعد ثوانٍ...';
         setTimeout(function () { tf.textContent = 'تجربة أذان الفجر'; }, 8000);
       }).catch(function (e) { tf.textContent = 'تعذرت التجربة'; console.warn(e); });
@@ -295,7 +396,9 @@
         localStorage.setItem('sakina-fajr-adhan-v1', '1');
       }
     } catch (e) {}
-    addNativeUI();
+    loadCustomInfo().then(function () {
+      addNativeUI();
+    });
     var perms = LN ? LN.requestPermissions() : Promise.resolve();
     perms.catch(function () {}).then(function () {
       return LN && LN.checkExactNotificationSetting ? LN.checkExactNotificationSetting() : { exact_alarm: 'granted' };
